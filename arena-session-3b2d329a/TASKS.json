@@ -1,0 +1,15 @@
+{
+  "schema": "arena-session-tasks/1",
+  "branch": "arena/81cf6b82-session",
+  "repo": "session",
+  "updated_at": "2026-12-01T14:37:51Z",
+  "statuses": ["todo", "in_progress", "blocked", "done"],
+  "tasks": [
+    {"id": "rea-1", "title": "Inspect upstream and bootstrap session environment", "status": "done", "evidence": "logs/0001-rea-discovery.md"},
+    {"id": "rea-2", "title": "Add Rea source as a credited third-party submodule", "status": "in_progress", "evidence": null},
+    {"id": "rea-3", "title": "Install pinned runtime and locked dependencies; build and test", "status": "todo", "evidence": null},
+    {"id": "rea-4", "title": "Install CLI and configure MCP/agent integrations", "status": "todo", "evidence": null},
+    {"id": "rea-5", "title": "Configure feasible analysis providers and verify tools", "status": "todo", "evidence": null},
+    {"id": "rea-6", "title": "Create reproducible setup/recovery script and final report", "status": "todo", "evidence": null}
+  ]
+}

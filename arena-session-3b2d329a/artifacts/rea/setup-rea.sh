@@ -5,7 +5,6 @@ set -euo pipefail
 
 HERE=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
-REPO=$(CDPATH= cd -- "$ROOT/.." && pwd)
 MANIFESTS="$HERE/manifests"
 REA="$ROOT/third_party/rea"
 SOURCES="$ROOT/providers/sources"
@@ -377,6 +376,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 session=$(CDPATH= cd -- "$root/../.." && pwd)
 export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export MAGIC="$root/share/misc/magic.mgc"
 exec "$session/python/venv/bin/unblob" "$@"
 SH
   chmod +x "$install/bin/unblob"
@@ -408,9 +408,9 @@ write_blocked_report() {
   cat > "$ROOT/artifacts/rea/reports/provider-blockers.txt" <<'BLOCKERS'
 Not installed by this script (no readiness is claimed):
 - Ghidra 12.2, Temurin JDK 25.0.5.1+2, JADX headless MCP 0.8.0, Apktool 3.0.3,
-  Kuna 1.1000, and Binwalk 3.1.x: official binaries/build dependencies require
-  release-assets.githubusercontent.com, crates.io, Gradle, Maven, or a full boot JDK
-  outside this sandbox's permitted hosts. jdk4py is not a full JDK.
+  Kuna 1.1000, and Binwalk 3.1.x: official binaries or build dependencies require
+  network services outside this sandbox's permitted hosts and/or a full Java/Rust
+  build toolchain that is not present. jdk4py is not a full JDK.
 - Node frida 17.23.2: prebuild-install targets blocked release assets and the source
   fallback needs additional unavailable native dependencies. Python Frida 17.30.0
   does not satisfy Rea's Node binding contract.

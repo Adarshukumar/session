@@ -302,7 +302,7 @@
         "unknown_revisions": 0,
         "unknown_heads": 0,
         "retained_representation_bytes": 0,
-        "maximum_representation_bytes": 511672348,
+        "maximum_representation_bytes": 511536246,
         "persistence": "memory"
       },
       "cleanup_pending": false,
@@ -1052,7 +1052,7 @@
         "server": {
           "name": "rea",
           "version": "7.0.0",
-          "started_at": "2026-12-01T16:22:55.852Z",
+          "started_at": "2026-12-01T16:36:15.732Z",
           "command_path": "/home/user/session/arena-session-3b2d329a/third_party/rea/scripts/rea.mjs"
         },
         "sdk": {
@@ -1095,5 +1095,5 @@
     }
   },
   "errors": [],
-  "stderr": "{\"level\":30,\"time\":1796142177614,\"application\":\"rea\",\"mode\":\"mcp\",\"layer\":\"server\",\"tool\":\"binary_session\",\"durationMs\":119.05,\"status\":\"ok\",\"msg\":\"MCP tool execution completed\"}\n"
+  "stderr": "{\"level\":30,\"time\":1796142977471,\"application\":\"rea\",\"mode\":\"mcp\",\"layer\":\"server\",\"tool\":\"binary_session\",\"durationMs\":114.2,\"status\":\"ok\",\"msg\":\"MCP tool execution completed\"}\n"
 }

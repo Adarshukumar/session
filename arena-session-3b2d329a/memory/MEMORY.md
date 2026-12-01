@@ -35,4 +35,4 @@
 - Ghidra/full JDK/JADX/Apktool/Kuna/Binwalk/Node Frida/ADB remain unavailable from permitted artifacts; commercial/GUI/hardware/network-target capabilities require the user.
 - Unblob lacks debugfs, fsck.erofs, lziprecover, lzop, partclone.restore, sasquatch variants, simg2img, and unar.
 - `check:fast`/oxlint SIGABRT and broad `test:mcp` without a summary remain unresolved; focused MCP tests and operation checks pass.
-- Final recovery/readiness documentation and final Git audit are the active step after LOG-0007.
+- No active feasible installation step remains after LOG-0008. Operator guide: `artifacts/rea/README.md`; final verification: `artifacts/rea/reports/final-verification.txt`.

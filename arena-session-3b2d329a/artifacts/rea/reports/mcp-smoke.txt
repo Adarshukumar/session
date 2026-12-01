@@ -9,6 +9,6 @@
   "prompt_count": 6,
   "binary_session_observed": true,
   "errors": [],
-  "stderr": "{\"level\":30,\"time\":1796142177614,\"application\":\"rea\",\"mode\":\"mcp\",\"layer\":\"server\",\"tool\":\"binary_session\",\"durationMs\":119.05,\"status\":\"ok\",\"msg\":\"MCP tool execution completed\"}\n",
+  "stderr": "{\"level\":30,\"time\":1796142977471,\"application\":\"rea\",\"mode\":\"mcp\",\"layer\":\"server\",\"tool\":\"binary_session\",\"durationMs\":114.2,\"status\":\"ok\",\"msg\":\"MCP tool execution completed\"}\n",
   "report": "/home/user/session/arena-session-3b2d329a/artifacts/rea/reports/mcp-smoke.json"
 }

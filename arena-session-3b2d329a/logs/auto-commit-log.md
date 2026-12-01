@@ -94,3 +94,29 @@
   - arena-session-3b2d329a/artifacts/rea/reports/doctor-initial.json
   - … and 41 more
 
+### 2026-12-01T16:39:56Z — 23 file(s) staged on arena/81cf6b82-session
+
+  - arena-session-3b2d329a/README.md
+  - arena-session-3b2d329a/SESSION_STATE.md
+  - arena-session-3b2d329a/TASKS.json
+  - arena-session-3b2d329a/artifacts/rea/README.md
+  - arena-session-3b2d329a/artifacts/rea/manifests/source-pins.json
+  - arena-session-3b2d329a/artifacts/rea/provider-env.sh
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification-result.json
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification.stderr
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/final-verification.exit-code
+  - arena-session-3b2d329a/artifacts/rea/reports/final-verification.stderr
+  - arena-session-3b2d329a/artifacts/rea/reports/final-verification.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/mcp-smoke.json
+  - arena-session-3b2d329a/artifacts/rea/reports/mcp-smoke.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/mitmproxy-native-capture.json
+  - arena-session-3b2d329a/artifacts/rea/reports/provider-blockers.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/unblob-rea-extraction.json
+  - arena-session-3b2d329a/artifacts/rea/reports/wabt-smoke.json
+  - arena-session-3b2d329a/artifacts/rea/reports/yara-smoke.json
+  - arena-session-3b2d329a/artifacts/rea/setup-rea.sh
+  - arena-session-3b2d329a/logs/0008-recovery-and-readiness.md
+  - arena-session-3b2d329a/logs/INDEX.md
+  - arena-session-3b2d329a/memory/MEMORY.md
+

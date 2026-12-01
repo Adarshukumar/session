@@ -7,28 +7,28 @@
 | Branch | `arena/81cf6b82-session` |
 | Repo | `session` |
 | Environment created | 2026-12-01T14:37:51Z by `bootstrap.sh` |
-| Last log entry | `logs/0003-installation-requirements.md` |
-| Status | 🟡 Prerequisites mapped; installing pinned runtime and core build |
-| Updated (UTC) | 2026-12-01T14:45:00Z |
+| Last log entry | `logs/0004-core-build.md` |
+| Status | 🟡 Core built; lint resource failure under diagnosis |
+| Updated (UTC) | 2026-12-01T14:46:49Z |
 
 ## Last done
 
-- Mapped Rea's core, agent, provider, host, and external-tool requirements.
-- Confirmed exact Node 24.22.1 and npm 11.21.3 are available from the allowed npm registry.
-- Confirmed required Linux `ps`/`prlimit` supervision tools are present.
-- Identified commercial/GUI tools that cannot be represented as ready without user software or licenses.
+- Installed exact local Node 24.22.1 / npm 11.21.3 toolchain.
+- Initialized all five nested Rea source submodules.
+- Installed 666 locked npm packages and successfully built Rea and its packaged skill.
 
 ## In progress
 
-- Installing a session-local pinned runtime, recursive source dependencies, and the Rea core build.
+- Separating validation results after oxlint aborted in its allocator during `check:fast`.
 
 ## Next actions
 
-1. Install Node 24.22.1 and npm 11.21.3 under the session's ignored `runtime/`.
-2. Initialize Rea's five nested source submodules.
-3. Run `npm ci`, `npm run build:cached`, and relevant checks.
-4. Configure official CLI/MCP/agent setup and external providers.
+1. Retry oxlint with `--threads=1`; run typecheck and architecture guards independently.
+2. Smoke-test CLI and MCP discovery/doctor.
+3. Configure official agent integrations and external analysis tools.
 
 ## Open questions / blocked
 
-- Hopper's automated installer does not support Debian 12. IDA and JEB require user-provided commercial installations/licenses. These are external prerequisites, not silent omissions.
+- `check:fast` has not passed: oxlint SIGABRT is unresolved. Build itself passed.
+- npm audit reports 2 moderate and 1 critical upstream dependency findings; no unreviewed lockfile mutation will be applied.
+- Hopper/IDA/JEB remain external commercial/GUI prerequisites as recorded in LOG-0003.

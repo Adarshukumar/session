@@ -7,3 +7,4 @@ Newest at the bottom. One entry per logical step. **Never renumber, never rewrit
 | 0001 | [Rea discovery and session bootstrap](0001-rea-discovery.md) | 2026-12-01T14:37:51Z | P1 — discovery | ✅ done | Inspected both repositories and created the recoverable session environment. |
 | 0002 | [Rea source added as a submodule](0002-rea-source-submodule.md) | 2026-12-01T14:40:24Z | P2 — source integration | ✅ done | Pinned upstream revision 16b91f3e and recorded host/toolchain facts. |
 | 0003 | [Installation requirements and provider matrix](0003-installation-requirements.md) | 2026-12-01T14:45:00Z | P3 — prerequisites | ✅ done | Mapped exact runtime, host, MCP, and external-provider requirements. |
+| 0004 | [Pinned runtime, complete source dependencies, and core build](0004-core-build.md) | 2026-12-01T14:46:49Z | P4 — core installation | 🟡 partial | Toolchain, recursive sources, npm ci, and build passed; oxlint aborted. |

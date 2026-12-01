@@ -2,7 +2,7 @@
   "schema": "arena-session-tasks/1",
   "branch": "arena/81cf6b82-session",
   "repo": "session",
-  "updated_at": "2026-12-01T14:40:24Z",
+  "updated_at": "2026-12-01T14:45:00Z",
   "statuses": ["todo", "in_progress", "blocked", "done"],
   "tasks": [
     {"id": "rea-1", "title": "Inspect upstream and bootstrap session environment", "status": "done", "evidence": "logs/0001-rea-discovery.md"},

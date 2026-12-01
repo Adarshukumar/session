@@ -1,0 +1,15 @@
+# Local runtimes, provider installations, and package dependencies
+runtime/
+providers/
+
+# Rea analysis state and generated verification output
+.rea-state/
+artifacts/rea/reports/*.json
+artifacts/rea/reports/*.log
+
+# Python tooling installed locally
+python/
+
+# OS/editor noise
+.DS_Store
+*~

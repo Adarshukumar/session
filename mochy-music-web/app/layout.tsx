@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import { PlayerProvider } from "@/components/player-provider";
+import { AppShell } from "@/components/app-shell";
+import "./globals.css";
+
+const inter = localFont({
+  src: [
+    { path: "../public/fonts/inter_regular.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/inter_medium.ttf", weight: "500", style: "normal" },
+    { path: "../public/fonts/inter_semibold.ttf", weight: "600", style: "normal" },
+    { path: "../public/fonts/inter_bold.ttf", weight: "700", style: "normal" },
+    { path: "../public/fonts/inter_extrabold.ttf", weight: "800", style: "normal" },
+  ],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "Mochy Music — Web", template: "%s · Mochy Music" },
+  description: "A Next.js web reimagination of the Mochy Music interface.",
+  icons: { icon: "/images/mochy-icon.png" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#080808",
+  colorScheme: "dark",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="en" className={inter.variable}>
+    <body><PlayerProvider><AppShell>{children}</AppShell></PlayerProvider></body>
+  </html>;
+}

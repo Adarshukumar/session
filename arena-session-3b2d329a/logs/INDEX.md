@@ -5,3 +5,4 @@ Newest at the bottom. One entry per logical step. **Never renumber, never rewrit
 | # | Entry | UTC | Phase | Status | Summary |
 |---|-------|-----|-------|--------|---------|
 | 0001 | [Rea discovery and session bootstrap](0001-rea-discovery.md) | 2026-12-01T14:37:51Z | P1 — discovery | ✅ done | Inspected both repositories and created the recoverable session environment. |
+| 0002 | [Rea source added as a submodule](0002-rea-source-submodule.md) | 2026-12-01T14:40:24Z | P2 — source integration | ✅ done | Pinned upstream revision 16b91f3e and recorded host/toolchain facts. |

@@ -1,0 +1,3 @@
+[submodule "arena-session-3b2d329a/third_party/rea"]
+	path = arena-session-3b2d329a/third_party/rea
+	url = https://github.com/morluto/rea.git

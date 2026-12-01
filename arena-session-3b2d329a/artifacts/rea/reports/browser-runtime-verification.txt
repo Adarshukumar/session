@@ -1,0 +1,115 @@
+
+> rea-agents@7.0.0 verify:browser:runtime
+> npm run build:cached && node scripts/verify-browser-runtime.mjs
+
+
+> rea-agents@7.0.0 build:cached
+> node scripts/check-dependency-install.mjs && node scripts/run-exclusive.mjs artifacts node scripts/run-turbo.mjs run artifacts:skills
+
+
+   • turbo 2.11.13
+   • Running artifacts:skills
+   • Remote caching disabled
+
+metadata:check: cache hit, replaying logs df949c07cb06d607
+metadata:check: 
+metadata:check: > rea-agents@7.0.0 metadata:check
+metadata:check: > node scripts/generate-package-metadata.mjs --check
+metadata:check: 
+metadata:check: (node:2251) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+metadata:check: (Use `node --trace-warnings ...` to show where the warning was created)
+compile: cache hit, replaying logs 9fb932115b282c6e
+compile: 
+compile: > rea-agents@7.0.0 compile
+compile: > node scripts/clean-build-output.mjs && node scripts/run-typescript.mjs -p tsconfig.build.json && node scripts/record-catalog-digests.mjs && node scripts/record-mcp-catalog.mjs && node scripts/record-cli-commands.mjs && node scripts/bundle-runtime.mjs
+compile: 
+compile: [INEFFECTIVE_DYNAMIC_IMPORT] dist/application/WorkflowEvidence.js is dynamically imported by dist/application/DirectAnalysis.js but also statically imported by dist/application/SessionWorkflowEvidence.js, dynamic import will not move module into another chunk.
+compile: 
+artifacts:skills: cache hit, replaying logs 936fdd2f78a3d1bd
+artifacts:skills: 
+artifacts:skills: > rea-agents@7.0.0 artifacts:skills
+artifacts:skills: > node scripts/generate-skill-metadata.mjs
+artifacts:skills: 
+artifacts:skills: (node:2372) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+artifacts:skills: (Use `node --trace-warnings ...` to show where the warning was created)
+
+ Tasks:    3 successful, 3 total
+Cached:    3 cached, 3 total
+  Time:    227ms >>> FULL TURBO
+
+{
+  "status": "passed",
+  "product": {
+    "target_id": "581668B70668AEEB10777BCCADBFBABB",
+    "type": "page",
+    "title": "127.0.0.1:42543",
+    "url": "http://127.0.0.1:42543/",
+    "origin": "http://127.0.0.1:42543",
+    "attached": null
+  },
+  "cli": {
+    "selected_sha256": "b5da28850599b06466a111523302c736af185bf01cda7c1c048e60fbd4d2a9b7",
+    "other_sha256": "5a53eb5f320df13a7db04976c465efd7077865c21e4169b031642336c289c445",
+    "zero_branch": "observed-zero",
+    "granularity": "block",
+    "repeated_url_identity": true,
+    "same_document_navigation": true,
+    "declared_source_url_preserved": true,
+    "request_script_id": "3",
+    "isolated_execution_proved_and_excluded": true
+  },
+  "mcp": {
+    "selected_sha256": "b5da28850599b06466a111523302c736af185bf01cda7c1c048e60fbd4d2a9b7",
+    "other_sha256": "5a53eb5f320df13a7db04976c465efd7077865c21e4169b031642336c289c445",
+    "zero_branch": "unknown-function-only",
+    "granularity": "function",
+    "repeated_url_identity": true,
+    "same_document_navigation": true,
+    "declared_source_url_preserved": true,
+    "request_script_id": "3",
+    "isolated_execution_proved_and_excluded": true
+  },
+  "listener": {
+    "sha256": "b5da28850599b06466a111523302c736af185bf01cda7c1c048e60fbd4d2a9b7",
+    "line": 1,
+    "column": 15
+  },
+  "public_cases": 8,
+  "invalid_selectors": {
+    "cli": "invalid_input",
+    "mcp": "invalid_input",
+    "selector": "["
+  },
+  "termination": {
+    "target_id": "987BCD5689C35326595A2446142BB879",
+    "page_closed_after_arming": true,
+    "failure_inline": true,
+    "cleanup": "unconfirmed_reported",
+    "observed_window_end_reason": "session_detached"
+  },
+  "fresh_mcp": {
+    "selected_sha256": "b5da28850599b06466a111523302c736af185bf01cda7c1c048e60fbd4d2a9b7",
+    "other_sha256": "5a53eb5f320df13a7db04976c465efd7077865c21e4169b031642336c289c445",
+    "zero_branch": "observed-zero",
+    "granularity": "block",
+    "repeated_url_identity": true,
+    "same_document_navigation": true,
+    "declared_source_url_preserved": true,
+    "request_script_id": "11",
+    "isolated_execution_proved_and_excluded": true
+  },
+  "page_remained_open": true,
+  "verifier": {
+    "run_id": "0db5c9bb-3b1f-4717-b3bf-50cdc7e1db17",
+    "verifier_pid": 87162,
+    "parent_pid": 87055,
+    "process_lineage": {
+      "status": "verified",
+      "observed_at": "2026-12-01T16:36:43.330Z",
+      "launcher_pid": 87162,
+      "launcher_parent_pid": 87055,
+      "process_group_id": 1229,
+      "descendants": []
+    }
+  }
+}

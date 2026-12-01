@@ -1,0 +1,35 @@
+
+> rea-agents@7.0.0 precheck:fast
+> npm run deps:check
+
+
+> rea-agents@7.0.0 deps:check
+> node scripts/check-dependency-install.mjs
+
+
+> rea-agents@7.0.0 check:fast
+> node scripts/run-turbo.mjs run typecheck lint --output-logs=errors-only && npm run verify:architecture-guards
+
+
+   • turbo 2.11.13
+   • Running typecheck, lint
+   • Remote caching disabled
+
+lint: cache miss, executing f99ff50d1dad5627
+lint: 
+lint: > rea-agents@7.0.0 lint
+lint: > node scripts/ci/static-check-report.mjs lint && npm run verify:module-boundaries && node scripts/verify/rea-numeric-limits.mjs && node scripts/verify/fixed-ceilings.mjs
+lint: 
+lint: 
+lint: thread 'tokio-rt-worker' (2594) panicked at crates/oxc_allocator/src/pool/fixed_size.rs:112:67:
+lint: called `Result::unwrap()` on an `Err` value: ()
+lint: note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+lint: oxlint terminated by SIGABRT
+lint:  ERROR  command (/home/user/session/arena-session-3b2d329a/third_party/rea/) /home/user/session/arena-session-3b2d329a/runtime/node/node_modules/.bin/npm run lint exited (1)
+
+ Tasks:    0 successful, 2 total
+Cached:    0 cached, 2 total
+  Time:    1.166s 
+Failed:    //#lint
+
+ ERROR  run failed: command  exited (1)

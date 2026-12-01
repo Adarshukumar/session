@@ -1,0 +1,26 @@
+{
+  "schema": "rea-session-verification/1",
+  "status": "passed",
+  "rea": "7.0.0",
+  "node": "24.22.1",
+  "mcp": {
+    "tools": 275,
+    "prompts": 6,
+    "tools_sha256": "8aa9d6c92401654ad50975845cb8e295f5bdf2178b75ea1d1f52e0e5021249ac"
+  },
+  "providers": {
+    "wabt": "1.0.42",
+    "rizin": "0.9.1",
+    "pwntools": "4.15.0",
+    "pyelftools": "0.33",
+    "unicorn": "2.1.2",
+    "yara": "4.5.4",
+    "unblob": "26.6.4",
+    "libmagic": "5.45",
+    "mitmproxy": "12.3.1",
+    "chromium": "158.0.8127.0"
+  },
+  "browser_end_to_end": true,
+  "doctor_exit_code": 1,
+  "doctor_is_operation_gate": false
+}

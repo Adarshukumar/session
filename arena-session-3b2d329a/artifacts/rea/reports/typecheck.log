@@ -1,0 +1,4 @@
+
+> rea-agents@7.0.0 typecheck
+> node scripts/run-typescript.mjs --noEmit && node scripts/run-typescript.mjs --noEmit -p tsconfig.scripts.json
+

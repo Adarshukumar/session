@@ -1,0 +1,5 @@
+
+> rea-agents@7.0.0 verify:architecture-guards
+> node scripts/verify/architecture-guards.mjs
+
+Architecture guards passed across 3381 source files.

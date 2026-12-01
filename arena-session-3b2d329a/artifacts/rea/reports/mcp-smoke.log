@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "server": {
+    "name": "rea",
+    "version": "7.0.0"
+  },
+  "tool_count": 275,
+  "tools_sha256": "8aa9d6c92401654ad50975845cb8e295f5bdf2178b75ea1d1f52e0e5021249ac",
+  "prompt_count": 6,
+  "binary_session_observed": true,
+  "errors": [],
+  "stderr": "{\"level\":30,\"time\":1796136718660,\"application\":\"rea\",\"mode\":\"mcp\",\"layer\":\"server\",\"tool\":\"binary_session\",\"durationMs\":196.13,\"status\":\"ok\",\"msg\":\"MCP tool execution completed\"}\n",
+  "report": "/home/user/session/arena-session-3b2d329a/artifacts/rea/reports/mcp-smoke.json"
+}

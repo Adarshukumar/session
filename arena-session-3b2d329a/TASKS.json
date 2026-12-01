@@ -1,0 +1,18 @@
+{
+  "schema": "arena-session-tasks/1",
+  "branch": "arena/81cf6b82-session",
+  "repo": "session",
+  "updated_at": "2026-12-01T16:37:22Z",
+  "statuses": ["todo", "in_progress", "blocked", "done"],
+  "tasks": [
+    {"id": "rea-1", "title": "Inspect upstream and bootstrap session environment", "status": "done", "evidence": "logs/0001-rea-discovery.md"},
+    {"id": "rea-2", "title": "Add Rea source as a credited third-party submodule", "status": "done", "evidence": "logs/0002-rea-source-submodule.md"},
+    {"id": "rea-3", "title": "Install pinned runtime and locked dependencies; build and test", "status": "done", "evidence": "logs/0005-core-verification.md"},
+    {"id": "rea-4", "title": "Install session CLI and verify live MCP through the SDK", "status": "done", "evidence": "artifacts/rea/reports/mcp-smoke.json"},
+    {"id": "rea-5", "title": "Configure feasible analysis providers and verify real operations", "status": "done", "evidence": "artifacts/rea/reports/verification-summary.json"},
+    {"id": "rea-6", "title": "Create reproducible setup/recovery script and final report", "status": "done", "evidence": "artifacts/rea/README.md"},
+    {"id": "rea-7", "title": "Resolve resource-sensitive oxlint and broad MCP suite failures", "status": "blocked", "evidence": "logs/0005-core-verification.md"},
+    {"id": "rea-8", "title": "Install blocked release-CDN providers when network permits", "status": "blocked", "evidence": "artifacts/rea/reports/provider-blockers.txt"},
+    {"id": "rea-9", "title": "Register Rea with a user-selected supported MCP client", "status": "blocked", "evidence": "artifacts/rea/reports/doctor-configured.json"}
+  ]
+}

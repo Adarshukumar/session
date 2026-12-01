@@ -1,0 +1,14 @@
+# Local runtimes, provider installations, and package dependencies
+runtime/
+providers/
+
+# Rea analysis state; compact verification Evidence is tracked for recovery
+.rea-state/
+unblob.log
+
+# Python tooling installed locally
+python/
+
+# OS/editor noise
+.DS_Store
+*~

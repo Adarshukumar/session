@@ -1,0 +1,16 @@
+The following executables found installed, which are needed by unblob:
+    7z                          ✓
+    debugfs                     ✗
+    fsck.erofs                  ✗
+    jefferson                   ✓
+    lz4                         ✓
+    lziprecover                 ✗
+    lzop                        ✗
+    partclone.restore           ✗
+    sasquatch                   ✗
+    sasquatch-v4be              ✗
+    simg2img                    ✗
+    ubireader_extract_files     ✓
+    ubireader_extract_images    ✓
+    unar                        ✗
+    zstd                        ✓

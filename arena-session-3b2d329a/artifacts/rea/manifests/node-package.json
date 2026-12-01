@@ -1,0 +1,9 @@
+{
+  "name": "rea-session-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "node": "24.22.1",
+    "npm": "11.21.3"
+  }
+}

@@ -1,0 +1,10 @@
+[ {
+   "description": "",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_rev/@df5c5abe6527926adf7ebf8540a8e6a0f9df7945/inspector.html?ws=127.0.0.1:19222/devtools/page/543D2C959F9E228BB6AC36DD17009FD7",
+   "id": "543D2C959F9E228BB6AC36DD17009FD7",
+   "title": "about:blank",
+   "type": "page",
+   "url": "about:blank",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:19222/devtools/page/543D2C959F9E228BB6AC36DD17009FD7"
+} ]
+

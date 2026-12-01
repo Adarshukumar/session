@@ -1,0 +1,18 @@
+
+╭────────────────────────────── unblob (26.6.4) ───────────────────────────────╮
+│ Output path: /tmp/rea-unblob-direct/rea-unblob-input.tar.gz_extract          │
+│ Extracted files: 3                                                           │
+│ Extracted directories: 4                                                     │
+│ Extracted links: 0                                                           │
+│ Extraction directory size: 10.22 KB                                          │
+╰────────────────────────────────── Summary ───────────────────────────────────╯
+       Chunks distribution        
+┏━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━┓
+┃ Chunk type ┃   Size   ┃ Ratio  ┃
+┡━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━┩
+│ TAR        │ 10.00 KB │ 98.05% │
+│ GZIP       │ 204.00 B │ 1.95%  │
+│ UNKNOWN    │  0.00 B  │ 0.00%  │
+└────────────┴──────────┴────────┘
+Chunk identification ratio: 100.00%
+[?25h

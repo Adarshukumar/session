@@ -2,11 +2,9 @@
 runtime/
 providers/
 
-# Rea analysis state and generated verification output
+# Rea analysis state; compact verification Evidence is tracked for recovery
 .rea-state/
-artifacts/rea/reports/*.json
-artifacts/rea/reports/*.log
-artifacts/rea/reports/*.stderr
+unblob.log
 
 # Python tooling installed locally
 python/

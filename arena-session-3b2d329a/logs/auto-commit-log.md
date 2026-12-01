@@ -65,3 +65,32 @@
   - arena-session-3b2d329a/logs/0006-provider-download-constraints.md
   - arena-session-3b2d329a/logs/INDEX.md
 
+### 2026-12-01T16:29:06Z — 66 file(s) staged on arena/81cf6b82-session
+
+  - arena-session-3b2d329a/.gitignore
+  - arena-session-3b2d329a/SESSION_STATE.md
+  - arena-session-3b2d329a/TASKS.json
+  - arena-session-3b2d329a/artifacts/rea/file-config.h
+  - arena-session-3b2d329a/artifacts/rea/manifests/chromium-package-lock.json
+  - arena-session-3b2d329a/artifacts/rea/manifests/chromium-package.json
+  - arena-session-3b2d329a/artifacts/rea/manifests/node-package-lock.json
+  - arena-session-3b2d329a/artifacts/rea/manifests/node-package.json
+  - arena-session-3b2d329a/artifacts/rea/manifests/python311-requirements.txt
+  - arena-session-3b2d329a/artifacts/rea/manifests/python312-mitmproxy-requirements.txt
+  - arena-session-3b2d329a/artifacts/rea/provider-env.sh
+  - arena-session-3b2d329a/artifacts/rea/reports/architecture-guards.log
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification-result.json
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification.exit-code
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification.stderr
+  - arena-session-3b2d329a/artifacts/rea/reports/browser-runtime-verification.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/build.log
+  - arena-session-3b2d329a/artifacts/rea/reports/check-fast.log
+  - arena-session-3b2d329a/artifacts/rea/reports/chromium-cdp-targets.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/chromium-manifest-check.txt
+  - arena-session-3b2d329a/artifacts/rea/reports/chromium-page-inspection.json
+  - arena-session-3b2d329a/artifacts/rea/reports/chromium-rea-targets.json
+  - arena-session-3b2d329a/artifacts/rea/reports/doctor-configured.exit-code
+  - arena-session-3b2d329a/artifacts/rea/reports/doctor-configured.json
+  - arena-session-3b2d329a/artifacts/rea/reports/doctor-initial.json
+  - … and 41 more
+

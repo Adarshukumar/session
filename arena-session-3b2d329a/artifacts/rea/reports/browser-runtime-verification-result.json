@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "product": {
+    "target_id": "9957B20CC18275D22EB9AABEEB60E18B",
+    "type": "page",
+    "title": "127.0.0.1:35163",
+    "url": "http://127.0.0.1:35163/",
+    "origin": "http://127.0.0.1:35163",
+    "attached": null
+  },
+  "cli": {
+    "selected_sha256": "beb8508ac32adf15082caebd56d1a091252ea40daa67d2ff1c99929ef1762517",
+    "other_sha256": "c4f46dd5c140c755f2b69d09f9a6e042bbcd47dcf9c22c4ae2b33e8cb8b03543",
+    "zero_branch": "observed-zero",
+    "granularity": "block",
+    "repeated_url_identity": true,
+    "same_document_navigation": true,
+    "declared_source_url_preserved": true,
+    "request_script_id": "3",
+    "isolated_execution_proved_and_excluded": true
+  },
+  "mcp": {
+    "selected_sha256": "beb8508ac32adf15082caebd56d1a091252ea40daa67d2ff1c99929ef1762517",
+    "other_sha256": "c4f46dd5c140c755f2b69d09f9a6e042bbcd47dcf9c22c4ae2b33e8cb8b03543",
+    "zero_branch": "unknown-function-only",
+    "granularity": "function",
+    "repeated_url_identity": true,
+    "same_document_navigation": true,
+    "declared_source_url_preserved": true,
+    "request_script_id": "3",
+    "isolated_execution_proved_and_excluded": true
+  },
+  "listener": {
+    "sha256": "beb8508ac32adf15082caebd56d1a091252ea40daa67d2ff1c99929ef1762517",
+    "line": 1,
+    "column": 15
+  },
+  "public_cases": 8,
+  "invalid_selectors": {
+    "cli": "invalid_input",
+    "mcp": "invalid_input",
+    "selector": "["
+  },
+  "termination": {
+    "target_id": "5B4EF79A67CA901D57478B0716B63E8A",
+    "page_closed_after_arming": true,
+    "failure_inline": true,
+    "cleanup": "unconfirmed_reported",
+    "observed_window_end_reason": "session_detached"
+  },
+  "fresh_mcp": {
+    "selected_sha256": "beb8508ac32adf15082caebd56d1a091252ea40daa67d2ff1c99929ef1762517",
+    "other_sha256": "c4f46dd5c140c755f2b69d09f9a6e042bbcd47dcf9c22c4ae2b33e8cb8b03543",
+    "zero_branch": "observed-zero",
+    "granularity": "block",
+    "repeated_url_identity": true,
+    "same_document_navigation": true,
+    "declared_source_url_preserved": true,
+    "request_script_id": "11",
+    "isolated_execution_proved_and_excluded": true
+  },
+  "page_remained_open": true,
+  "verifier": {
+    "run_id": "b8cc8826-be45-40d0-8b1a-802ff778fd8b",
+    "verifier_pid": 86164,
+    "parent_pid": 86066,
+    "process_lineage": {
+      "status": "verified",
+      "observed_at": "2026-12-01T16:23:23.355Z",
+      "launcher_pid": 86164,
+      "launcher_parent_pid": 86066,
+      "process_group_id": 1229,
+      "descendants": []
+    }
+  }
+}

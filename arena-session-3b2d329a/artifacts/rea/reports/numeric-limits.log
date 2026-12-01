@@ -1,0 +1,23 @@
+REA_DEBUGGER_MAX_PENDING_COMMANDS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_DEBUGGER_MAX_SESSIONS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_GHIDRA_CANCEL_GRACE_MS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_GHIDRA_CHECKPOINT_SAVE_WAIT_MS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_HOPPER_DEMO_DIALOG_TIMEOUT_MS: behavior not verified by Node lint; reader witness: npm run test:focused -- tests/boundary/providers/hopper/linuxPrivateDisplay.test.ts
+REA_JADX_ACTIVE_PROCESSOR_COUNT: candidate syntax only; no direct process.env read was verified by Node lint
+REA_JADX_HEAP_MIB: candidate syntax only; no direct process.env read was verified by Node lint
+REA_KUNA_CACHE_MAX_BYTES: candidate syntax only; no direct process.env read was verified by Node lint
+REA_KUNA_JOBS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_DOCTOR_DEADLINE_MS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_FIRST_CATALOG_BUDGET_MS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_INITIALIZE_BUDGET_MS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_MAX_INPUT_ELEMENTS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_MAX_RESPONSE_BYTES: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_TOOLS_LIST_BUDGET_MS: candidate syntax only; no direct process.env read was verified by Node lint
+REA_MCP_TOOLS_LIST_PAGE_BYTES: candidate syntax only; no direct process.env read was verified by Node lint
+REA_RECONNECT_TIMEOUT_SECONDS: behavior not verified by Node lint; reader witness: npm run test:focused -- tests/boundary/providers/hopper/hopperBridgeReconnect.test.ts
+REA_RECONNECT_TIMEOUT_SECONDS: generated producer not verified by Node lint; producer witness: npm run test:local -- src/hopper/bridgeBootstrapLimit.test.ts
+REA_SWIFTC_COMPILE_TIMEOUT_MS: candidate syntax only; no direct process.env read was verified by Node lint
+Numeric REA_ limits: 36 runtime, 18 restart-only, 51 discovered.
+Read-site kinds describe syntax only; Node lint does not verify reachability, invocation frequency or complete reader coverage.
+(node:2783) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

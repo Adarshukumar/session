@@ -7,30 +7,30 @@
 | Branch | `arena/81cf6b82-session` |
 | Repo | `session` |
 | Environment created | 2026-12-01T14:37:51Z by `bootstrap.sh` |
-| Last log entry | `logs/0005-core-verification.md` |
-| Status | 🟡 Core Rea verified live; external providers next |
-| Updated (UTC) | 2026-12-01T15:04:00Z |
+| Last log entry | `logs/0006-provider-download-constraints.md` |
+| Status | 🟡 Core verified; provider installation constrained by release CDN |
+| Updated (UTC) | 2026-12-01T15:12:41Z |
 
 ## Last done
 
-- Verified Rea 7.0.0 CLI with 218 commands.
-- Verified a real MCP stdio connection with 275 tools, 6 prompts, and a successful `binary_session` call.
-- Passed build, typecheck, module/architecture guards, and 26 focused MCP boundary tests.
-- Added reusable `artifacts/rea/mcp-smoke.mjs` verification.
+- Confirmed official GitHub release metadata and exact provider pins.
+- Confirmed release-asset downloads redirect to a blocked CDN; no provider binaries were falsely installed.
+- Identified allowed PyPI/npm integrations and GitHub source-build routes.
+- Rejected jdk4py as a full JDK because it lacks `jdk.compiler`; rejected PyPI Binwalk 2.1 because Rea requires 3.1.x.
 
 ## In progress
 
-- Installing verifiable external analysis providers and support tools.
+- Installing Python tools and Chromium; building WABT and Rizin from allowed source archives.
 
 ## Next actions
 
-1. Install Ghidra 12.2 + JDK 25, JADX MCP 0.8.0, Kuna 1.1000, Rizin, WABT, and Apktool locally.
-2. Install feasible Python/runtime support tools and verify each executable.
-3. Run official Rea setup for common MCP clients with provider paths.
-4. Run provider-specific real analysis and final readiness checks.
+1. Create an isolated Python environment with Unblob 26.6.4, pwntools, mitmproxy, and frida-tools.
+2. Install/test npm Chromium as `REA_BROWSER_EXECUTABLE`.
+3. Build and test WABT 1.0.42 and Rizin 0.9.1 locally.
+4. Configure MCP/agent registrations with every verified provider path.
 
 ## Open questions / blocked
 
-- Oxlint SIGABRT and the broad MCP suite's exit 1 remain validation limitations; focused tests and live MCP verification pass.
-- No supported agent was auto-detected, so common clients must be selected explicitly.
-- Hopper/IDA/JEB and unavailable system-service tools remain external prerequisites; final report will distinguish installed, unavailable, and device-dependent capabilities.
+- Ghidra/full JDK/JADX/Apktool/Kuna/Binwalk binaries are blocked by the release-assets/crates.io network boundary. Recovery commands will be supplied, but readiness will not be claimed.
+- Hopper/IDA/JEB remain commercial/GUI prerequisites.
+- Oxlint and broad MCP suite validation limitations from LOG-0005 remain open.

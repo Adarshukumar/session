@@ -6,6 +6,7 @@ providers/
 .rea-state/
 artifacts/rea/reports/*.json
 artifacts/rea/reports/*.log
+artifacts/rea/reports/*.stderr
 
 # Python tooling installed locally
 python/

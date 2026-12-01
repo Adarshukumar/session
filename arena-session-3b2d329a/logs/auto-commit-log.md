@@ -45,3 +45,13 @@
   - arena-session-3b2d329a/logs/0004-core-build.md
   - arena-session-3b2d329a/logs/INDEX.md
 
+### 2026-12-01T15:04:31Z — 7 file(s) staged on arena/81cf6b82-session
+
+  - arena-session-3b2d329a/SESSION_STATE.md
+  - arena-session-3b2d329a/TASKS.json
+  - arena-session-3b2d329a/artifacts/rea/mcp-smoke.mjs
+  - arena-session-3b2d329a/artifacts/rea/reports/doctor-initial.stderr
+  - arena-session-3b2d329a/artifacts/rea/reports/setup-initial-plan.stderr
+  - arena-session-3b2d329a/logs/0005-core-verification.md
+  - arena-session-3b2d329a/logs/INDEX.md
+

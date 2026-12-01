@@ -8,3 +8,4 @@ Newest at the bottom. One entry per logical step. **Never renumber, never rewrit
 | 0002 | [Rea source added as a submodule](0002-rea-source-submodule.md) | 2026-12-01T14:40:24Z | P2 — source integration | ✅ done | Pinned upstream revision 16b91f3e and recorded host/toolchain facts. |
 | 0003 | [Installation requirements and provider matrix](0003-installation-requirements.md) | 2026-12-01T14:45:00Z | P3 — prerequisites | ✅ done | Mapped exact runtime, host, MCP, and external-provider requirements. |
 | 0004 | [Pinned runtime, complete source dependencies, and core build](0004-core-build.md) | 2026-12-01T14:46:49Z | P4 — core installation | 🟡 partial | Toolchain, recursive sources, npm ci, and build passed; oxlint aborted. |
+| 0005 | [Core CLI and live MCP verification](0005-core-verification.md) | 2026-12-01T15:04:00Z | P4 — core installation | ✅ done | Live MCP exposed 275 tools/6 prompts; focused tests and static checks passed. |

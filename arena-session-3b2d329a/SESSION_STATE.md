@@ -7,28 +7,30 @@
 | Branch | `arena/81cf6b82-session` |
 | Repo | `session` |
 | Environment created | 2026-12-01T14:37:51Z by `bootstrap.sh` |
-| Last log entry | `logs/0004-core-build.md` |
-| Status | 🟡 Core built; lint resource failure under diagnosis |
-| Updated (UTC) | 2026-12-01T14:46:49Z |
+| Last log entry | `logs/0005-core-verification.md` |
+| Status | 🟡 Core Rea verified live; external providers next |
+| Updated (UTC) | 2026-12-01T15:04:00Z |
 
 ## Last done
 
-- Installed exact local Node 24.22.1 / npm 11.21.3 toolchain.
-- Initialized all five nested Rea source submodules.
-- Installed 666 locked npm packages and successfully built Rea and its packaged skill.
+- Verified Rea 7.0.0 CLI with 218 commands.
+- Verified a real MCP stdio connection with 275 tools, 6 prompts, and a successful `binary_session` call.
+- Passed build, typecheck, module/architecture guards, and 26 focused MCP boundary tests.
+- Added reusable `artifacts/rea/mcp-smoke.mjs` verification.
 
 ## In progress
 
-- Separating validation results after oxlint aborted in its allocator during `check:fast`.
+- Installing verifiable external analysis providers and support tools.
 
 ## Next actions
 
-1. Retry oxlint with `--threads=1`; run typecheck and architecture guards independently.
-2. Smoke-test CLI and MCP discovery/doctor.
-3. Configure official agent integrations and external analysis tools.
+1. Install Ghidra 12.2 + JDK 25, JADX MCP 0.8.0, Kuna 1.1000, Rizin, WABT, and Apktool locally.
+2. Install feasible Python/runtime support tools and verify each executable.
+3. Run official Rea setup for common MCP clients with provider paths.
+4. Run provider-specific real analysis and final readiness checks.
 
 ## Open questions / blocked
 
-- `check:fast` has not passed: oxlint SIGABRT is unresolved. Build itself passed.
-- npm audit reports 2 moderate and 1 critical upstream dependency findings; no unreviewed lockfile mutation will be applied.
-- Hopper/IDA/JEB remain external commercial/GUI prerequisites as recorded in LOG-0003.
+- Oxlint SIGABRT and the broad MCP suite's exit 1 remain validation limitations; focused tests and live MCP verification pass.
+- No supported agent was auto-detected, so common clients must be selected explicitly.
+- Hopper/IDA/JEB and unavailable system-service tools remain external prerequisites; final report will distinguish installed, unavailable, and device-dependent capabilities.

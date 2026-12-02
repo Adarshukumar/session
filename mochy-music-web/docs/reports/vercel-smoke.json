@@ -1,0 +1,109 @@
+{
+  "date": "2026-12-02T13:41:28.769Z",
+  "base": "http://127.0.0.1:3000",
+  "mode": "offline-fallback",
+  "passed": 8,
+  "failed": 1,
+  "results": [
+    {
+      "name": "public redesigned UI and source capabilities",
+      "status": "failed",
+      "error": "Music source contract is missing"
+    },
+    {
+      "name": "provider outage returns honest offline catalog",
+      "status": "passed",
+      "detail": {
+        "sections": 1,
+        "tracks": 4,
+        "full": 4,
+        "previews": 0,
+        "warnings": [
+          "Trending now is temporarily unavailable (fetch failed).",
+          "Full-track discovery is temporarily unavailable (fetch failed).",
+          "Indian voices is temporarily unavailable (fetch failed).",
+          "Global after dark is temporarily unavailable (fetch failed).",
+          "Punjabi rotation is temporarily unavailable (fetch failed)."
+        ]
+      }
+    },
+    {
+      "name": "offline search reports unavailable providers",
+      "status": "passed",
+      "detail": {
+        "results": 0,
+        "warnings": [
+          "Audius search unavailable: fetch failed",
+          "Apple search unavailable: fetch failed"
+        ]
+      }
+    },
+    {
+      "name": "offline media returns exact range bytes",
+      "status": "passed",
+      "detail": [
+        {
+          "provider": "demo",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/482004",
+          "type": "audio/mpeg"
+        }
+      ]
+    },
+    {
+      "name": "desktop Home renders and plays a real track",
+      "status": "passed",
+      "detail": {
+        "cards": 4,
+        "audio": {
+          "src": "http://127.0.0.1:3000/api/media/ambient-1.mp3",
+          "paused": false,
+          "time": 0.432472,
+          "duration": 48.13,
+          "ready": 4
+        }
+      }
+    },
+    {
+      "name": "Search UI presents an honest offline empty state",
+      "status": "passed",
+      "detail": {
+        "emptyState": "No playable matches",
+        "warnings": 0
+      }
+    },
+    {
+      "name": "seeking, likes, playlists, import, and imported playback",
+      "status": "passed",
+      "detail": {
+        "likedVisible": true,
+        "playlistCreatedAndDeleted": true,
+        "importedAudio": {
+          "src": "http://127.0.0.1:3000/api/uploads/16fae28a-a6ad-404c-9b27-3cb87617afd1",
+          "paused": false,
+          "time": 0.428124,
+          "duration": 48.13,
+          "ready": 4
+        }
+      }
+    },
+    {
+      "name": "mobile Home, Search, and player fit without horizontal overflow",
+      "status": "passed",
+      "detail": {
+        "viewport": 390,
+        "content": 390
+      }
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed",
+      "detail": {
+        "networkWarnings": []
+      }
+    }
+  ],
+  "cleanupErrors": [],
+  "cleanupWarnings": []
+}

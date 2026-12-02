@@ -1,0 +1,44 @@
+name: Verify Vercel deployment
+
+on:
+  push:
+    branches:
+      - arena/81cf6b82-session
+
+concurrency:
+  group: vercel-smoke-arena-81cf6b82-session
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  external-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mochy-music-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mochy-music-web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Test public Vercel UI, APIs, imports, and playback
+        run: node scripts/test-vercel-smoke.mjs
+        env:
+          BASE_URL: https://mochy-music.vercel.app
+          PLAYWRIGHT_CHROMIUM: "1"
+      - name: Publish external verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vercel-smoke-${{ github.run_id }}
+          path: |
+            mochy-music-web/docs/reports/vercel-smoke.json
+            mochy-music-web/docs/reports/vercel-smoke.png
+          if-no-files-found: warn

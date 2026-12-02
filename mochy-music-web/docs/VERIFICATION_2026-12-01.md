@@ -41,13 +41,20 @@ The supplied Nocturne mark is used in the rail, player style studio, public icon
 
 - Search, lyrics, translation, Similar and listener-note route responses in the browser suite are **explicit route fixtures**. They verify UI/integration behavior, not provider availability.
 - The bundled audio/video and imported media are real decoded media. Playback, persistence, controls and state assertions use the actual application.
-- Audius, Apple, LRCLib and BetterLyrics could not be reached from this sandbox. No claim is made that external providers are currently reachable or fully operational in production. Live Home provider acceptance and live lyric-provider acceptance remain open in the blueprint.
+- Audius, Apple, LRCLib and BetterLyrics could not be reached from this sandbox. The deployed Nocturne Home and provider APIs were subsequently verified from production as described below. Live lyric-provider acceptance remains open in the blueprint.
 - Apple results remain 30-second previews or disabled unavailable tracks; Audius results are labelled full tracks. Commercial music-video playback is not integrated.
 - Listener notes are browser-local, not cloud synchronized or posted to providers. Imported media blobs are deliberately excluded from JSON backups.
 - Desktop and 390px Chromium layouts were checked. There is no physical-device, Android or iOS evidence in this work.
-- Production deployment of this Nocturne commit was not performed and remains separate from these local production-server checks.
+## Nocturne production deployment
 
-## Hosted legacy smoke — not Nocturne deployment acceptance
+- Production URL: **https://mochy-music.vercel.app**
+- Vercel deployment: `dpl_CJ3H3JfA9zmBLjD8BNHY5ezbNg5d`
+- Deployed Git commit: `369f2468418b4209b42ea5bd486c683bfbde4be6`
+- Final state: **READY**, **PROMOTED**, production alias assigned with no alias error.
+- External HTTP verification returned the page title **Nocturne — Music after dark**, the Nocturne featured collection and track shelves, **22 Audius full tracks**, and honestly labelled Apple 30-second previews.
+- `/api/capabilities` and `/api/music/home` returned the expected source contracts from the production domain. These external checks are distinct from the local Chromium/API results above.
+
+## Hosted legacy smoke — historical, not Nocturne deployment evidence
 
 GitHub Actions run **46934599806** completed successfully with **10/10 checks** against `https://mochy-music.vercel.app`. Its published evidence is in `docs/reports/production/46934599806/`. The run confirmed live Audius/Apple catalog responses, exact provider range streaming, real playback, search, imports, and mobile behavior in the hosted environment.
 

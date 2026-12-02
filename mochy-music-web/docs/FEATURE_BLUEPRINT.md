@@ -13,7 +13,7 @@ This is a web product built on the existing Next.js playback/library engine, not
 
 ## Verification snapshot — 2026-12-01
 
-The optimized production build, ESLint and TypeScript pass. Verification against the isolated production server passed **19/19 API checks**, **18/18 integrated Chromium checks**, **3/3 playback transition checks**, and **5 lyric-parser assertions**. Desktop/mobile captures and exact reports are indexed in `VERIFICATION_2026-12-01.md`. Checked rows below are supported by those runtime checks, final screenshot review, or direct inspection of preserved playback/settings engine behavior. Route fixtures are not represented as external provider availability. Live-provider and deployment rows remain open where evidence is unavailable.
+The optimized production build, ESLint and TypeScript pass. Verification against the isolated production server passed **19/19 API checks**, **18/18 integrated Chromium checks**, **3/3 playback transition checks**, and **5 lyric-parser assertions**. Desktop/mobile captures and exact reports are indexed in `VERIFICATION_2026-12-01.md`. Checked rows below are supported by those runtime checks, final screenshot review, or direct inspection of preserved playback/settings engine behavior. Route fixtures are not represented as external provider availability. The subsequent READY/PROMOTED Nocturne deployment and production Home/provider checks are recorded in `VERIFICATION_2026-12-01.md`; live lyric-provider acceptance remains open because it has not been verified.
 
 ## 1. Identity, visual system, and motion
 
@@ -30,7 +30,7 @@ The optimized production build, ESLint and TypeScript pass. Verification against
 
 ## 2. Home, discovery, and real source behavior
 
-- [ ] **DISC-01** Home presents a featured playable track, quick picks, recent listening, and catalog shelves from live provider responses. **Live-provider acceptance open:** real integration, offline preservation and failure/retry are implemented and checked, but this sandbox could not retrieve live provider Home shelves.
+- [x] **DISC-01** Home presents a featured playable track, quick picks, recent listening, and catalog shelves from live provider responses. **Production verified:** the deployed Nocturne Home returned live Audius full-track shelves and Apple preview shelves; local offline preservation and failure/retry checks also passed.
 - [x] **DISC-02** Audius tracks remain labelled full tracks; Apple items remain labelled 30-second previews.
 - [x] **DISC-03** No commercial title is silently mapped to an unrelated bundled soundscape.
 - [x] **DISC-04** Provider failure offers retry and preserves other usable sources/offline originals.
@@ -90,7 +90,7 @@ The optimized production build, ESLint and TypeScript pass. Verification against
 - [x] **QA-09** Real lyric response parsing and active-line seek are tested without embedding commercial lyric text in fixtures.
 - [x] **QA-10** Comments, backup restore, Cover Flow keyboard/drag, tabs, and plugin/source actions receive browser checks.
 - [x] **QA-11** The work is committed and pushed only to `arena/81cf6b82-session`.
-- [ ] **QA-12** Production deployment and external checks are reported separately from local checks; no success is claimed before the run exists. **Open:** run 46934599806 passed 10/10 against the previous hosted Mochy UI, proving hosted provider connectivity but not Nocturne deployment. No hosted deployment of this Nocturne commit was performed.
+- [x] **QA-12** Production deployment and external checks are reported separately from local checks; no success is claimed before the run exists. **Verified:** Vercel deployment `dpl_CJ3H3JfA9zmBLjD8BNHY5ezbNg5d` is READY/PROMOTED at https://mochy-music.vercel.app from commit `369f246`; external HTTP checks confirmed Nocturne and live provider APIs. The earlier legacy smoke remains separately labelled.
 
 ## Explicit native/account boundaries (not fake completions)
 

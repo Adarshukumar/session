@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-02T22:11:54.603Z",
+  "base": "https://mochy-music.vercel.app",
+  "mode": "live-providers",
+  "passed": 9,
+  "failed": 2,
+  "results": [
+    {
+      "name": "public redesigned UI and source capabilities",
+      "status": "passed",
+      "detail": {
+        "status": 200,
+        "buildRevision": "9b28706b5cf78ca6513e885686d4938157e01096",
+        "sources": [
+          "youtube",
+          "audius",
+          "apple"
+        ]
+      }
+    },
+    {
+      "name": "live home catalog has full tracks and honest previews",
+      "status": "passed",
+      "detail": {
+        "sections": 8,
+        "tracks": 80,
+        "full": 51,
+        "previews": 29,
+        "warnings": []
+      }
+    },
+    {
+      "name": "live search finds Blinding Lights by The Weeknd",
+      "status": "passed",
+      "detail": {
+        "results": 9,
+        "match": {
+          "id": "apple-1499386265",
+          "title": "Blinding Lights",
+          "artist": "The Weeknd",
+          "source": "Apple · 30-second preview"
+        }
+      }
+    },
+    {
+      "name": "Audius and Apple streams return exact range bytes",
+      "status": "passed",
+      "detail": [
+        {
+          "provider": "audius",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/11953218",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "apple",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/974934",
+          "type": "audio/x-m4p"
+        }
+      ]
+    },
+    {
+      "name": "YouTube audio, synchronized visual, and artwork return real provider bytes",
+      "status": "failed",
+      "error": "audio start: 503 YouTube media unavailable (VISIONOS: VISIONOS LOGIN_REQUIRED: Sign in to confirm you’re not a bot; YTMUSIC: WEB_REMIX LOGIN_REQUIRED: Sign in to confirm you’re not a bot; WEB: WEB LOGIN_REQUIRED: Sign in to confirm you’re not a bot; WEB_CREATOR: WEB_CREATOR LOGIN_REQUIRED: Please sign in; ANDROID_VR: ANDROID_VR LOGIN_REQUIRED: Sign in to confirm you’re not a bot; TV_EMBEDDED: TVHTML5_SIMPLY_EMBEDD"
+    },
+    {
+      "name": "every Home catalog row returns playable audio bytes",
+      "status": "failed",
+      "error": "31/80 unavailable: [{\"id\":\"youtube:OsfAnsMY21M\",\"title\":\"Levitating\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:ic3fHHK86jY\",\"title\":\"Playlist Of Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:IHFbmRvvlBA\",\"title\":\"Top Hits Music Radio Mix\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:9KZfbOm6xFI\",\"title\":\"Playlist Of Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:BshT9PRqvvc\",\"title\":\"Top 10 Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:jU9s-0eqhrk\",\"title\":\"Top Hits Music Radio Mix\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:-pBLAufTEyg\",\"title\":\"Summer Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683},{\"id\":\"youtube:6DLAY182o8U\",\"title\":\"Best Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":683}]"
+    },
+    {
+      "name": "desktop Home renders and plays a real track",
+      "status": "passed",
+      "detail": {
+        "cards": 78,
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/audius/mRqz49r",
+          "paused": false,
+          "time": 0.44,
+          "duration": 298.76,
+          "ready": 3
+        }
+      }
+    },
+    {
+      "name": "Search UI plays the actual Apple preview",
+      "status": "passed",
+      "detail": {
+        "results": 5,
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/apple/1499386265",
+          "paused": false,
+          "time": 0.409252,
+          "duration": 30.000998,
+          "ready": 4
+        }
+      }
+    },
+    {
+      "name": "seeking, likes, playlists, import, and imported playback",
+      "status": "passed",
+      "detail": {
+        "likedVisible": true,
+        "playlistCreatedAndDeleted": true,
+        "importedAudio": {
+          "src": "blob:https://mochy-music.vercel.app/70b8495e-f27c-4083-aa5b-5f4273130a0e",
+          "paused": false,
+          "time": 0.417959,
+          "duration": 48.13,
+          "ready": 4
+        },
+        "restoredAfterReload": true
+      }
+    },
+    {
+      "name": "mobile Home, Search, and player fit without horizontal overflow",
+      "status": "passed",
+      "detail": {
+        "viewport": 390,
+        "content": 390
+      }
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed",
+      "detail": {
+        "networkWarnings": [
+          "Failed to load resource: the server responded with a status of 502 ()",
+          "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+        ]
+      }
+    }
+  ],
+  "cleanupErrors": [],
+  "cleanupWarnings": []
+}

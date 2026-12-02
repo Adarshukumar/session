@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Artwork } from "./artwork";
 import { MochyLogo } from "./mochy-logo";
 import { usePlayer, type PlayerStyle } from "./player-provider";
-import { formatTime, getSong, lyrics } from "@/lib/data";
+import { formatTime, getSong } from "@/lib/data";
 import { IconButton, PlayingBars, Sheet } from "./ui";
 
 function SeekControl({ light = false }: { light?: boolean }) {
@@ -88,17 +88,10 @@ function VolumeControl() {
 }
 
 function LyricsPanel() {
-  const { progress, seek, setPlayerPage, currentSong } = usePlayer();
-  if (currentSong.mediaKind !== "demo") return <motion.div className="player-page lyrics-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+  const { setPlayerPage, currentSong } = usePlayer();
+  return <motion.div className="player-page lyrics-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
     <div className="player-page-header"><div><span className="eyebrow">LYRICS</span><h2>{currentSong.title}</h2></div><IconButton label="Close lyrics" onClick={() => setPlayerPage("cover")}><X size={21} /></IconButton></div>
-    <div className="remote-lyrics-empty"><ListMusic size={35} /><h3>No invented lyrics here.</h3><p>{currentSong.sourceLabel ?? "This provider"} does not supply synchronized lyrics through this integration.</p>{currentSong.externalUrl && <a href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official track page</a>}</div>
-  </motion.div>;
-  let activeIndex = 0;
-  lyrics.forEach((line, index) => { if (progress >= line.time) activeIndex = index; });
-  return <motion.div className="player-page lyrics-page" initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 25 }}>
-    <div className="player-page-header"><div><span className="eyebrow">Live lyrics</span><h2>{currentSong.title}</h2></div><IconButton label="Close lyrics" onClick={() => setPlayerPage("cover")}><X size={21} /></IconButton></div>
-    <div className="lyrics-scroll">{lyrics.map((line, index) => <button key={line.time} className={`lyric-line ${index === activeIndex ? "is-active" : ""} ${index < activeIndex ? "is-past" : ""}`} onClick={() => seek(line.time)}><span>{line.text}</span><small>{formatTime(line.time)}</small></button>)}</div>
-    <p className="lyrics-source">Demo lyrics · Tap a line to seek</p>
+    <div className="remote-lyrics-empty"><ListMusic size={35} /><h3>{currentSong.mediaKind === "demo" ? "An original instrumental." : "No invented lyrics here."}</h3><p>{currentSong.mediaKind === "demo" ? "This bundled soundscape has no vocal lyrics." : `${currentSong.sourceLabel ?? "This provider"} does not supply synchronized lyrics through this integration.`}</p>{currentSong.externalUrl && <a href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official track page</a>}</div>
   </motion.div>;
 }
 
@@ -126,7 +119,7 @@ const playerStyles: { id: PlayerStyle; name: string; detail: string }[] = [
   { id: "turntable", name: "Turntable", detail: "Analog soul, digital control" },
   { id: "poster", name: "Poster", detail: "Big art and bigger words" },
   { id: "timeline", name: "Timeline", detail: "Time becomes the interface" },
-  { id: "lyrics", name: "Lyrics Stage", detail: "Every line takes the stage" },
+  { id: "lyrics", name: "Type Stage", detail: "Your track, writ large" },
   { id: "ipod", name: "iPod", detail: "A little pocket nostalgia" },
   { id: "bedside", name: "Bedside", detail: "Your nightstand companion" },
   { id: "bedside-tiles", name: "Bedside Tiles", detail: "Music and ambient information" },
@@ -157,12 +150,10 @@ function PlayerEditor() {
 }
 
 function PosterPlayer({ lyricsStage = false }: { lyricsStage?: boolean }) {
-  const { progress } = usePlayer();
-  let active = lyrics[0];
-  lyrics.forEach((line) => { if (progress >= line.time) active = line; });
+  const { currentSong } = usePlayer();
   return <div className={`poster-player ${lyricsStage ? "lyrics-stage" : ""}`}>
     <div className="poster-art"><PlayerCover /></div>
-    <div className="poster-words"><span>NOW PLAYING</span><AnimatePresence mode="wait"><motion.h2 key={active.time} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>{active.text}</motion.h2></AnimatePresence></div>
+    <div className="poster-words"><span>NOW PLAYING</span><AnimatePresence mode="wait"><motion.h2 key={currentSong.id} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>{lyricsStage ? currentSong.title : currentSong.artist}</motion.h2></AnimatePresence></div>
     <div className="poster-bottom"><SongMeta /><SeekControl /><Transport compact /></div>
   </div>;
 }

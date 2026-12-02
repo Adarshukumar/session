@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-02T13:59:08.335Z",
+  "date": "2026-12-02T14:07:00.172Z",
   "base": "http://127.0.0.1:3000",
   "mode": "offline-fallback",
   "passed": 9,
@@ -65,7 +65,7 @@
         "audio": {
           "src": "http://127.0.0.1:3000/api/media/ambient-1.mp3",
           "paused": false,
-          "time": 0.420862,
+          "time": 0.432472,
           "duration": 48.13,
           "ready": 4
         }
@@ -86,9 +86,9 @@
         "likedVisible": true,
         "playlistCreatedAndDeleted": true,
         "importedAudio": {
-          "src": "blob:http://127.0.0.1:3000/d607e6dd-b82b-4bc3-b39f-acfec6d50e08",
+          "src": "blob:http://127.0.0.1:3000/fc3789af-2c1b-404c-a1a4-cf717bcd4b55",
           "paused": false,
-          "time": 0.417959,
+          "time": 0.427583,
           "duration": 48.13,
           "ready": 4
         },

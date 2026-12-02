@@ -79,5 +79,5 @@ jobs:
           name: vercel-smoke-${{ github.run_id }}
           path: |
             mochy-music-web/docs/reports/vercel-smoke.json
-            mochy-music-web/docs/reports/vercel-smoke.png
+            mochy-music-web/docs/reports/music-*.png
           if-no-files-found: warn

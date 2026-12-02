@@ -1,4 +1,6 @@
-import { useId } from "react";
+"use client";
+
+import { useId, useState } from "react";
 import type { CoverVariant } from "@/lib/data";
 
 type Props = {
@@ -31,12 +33,14 @@ const palettes: Record<CoverVariant, [string, string, string]> = {
 export function Artwork({ variant, title = "Album artwork", className = "", rounded = false, src }: Props) {
   const uid = useId().replaceAll(":", "");
   const [dark, mid, light] = palettes[variant];
+  const [failedSrc, setFailedSrc] = useState<string>();
 
+  if (src && failedSrc === src) return <Artwork variant="static" title="Artwork unavailable" className={className} rounded={rounded} />;
   if (src) {
     return <div className={`artwork ${rounded ? "artwork--rounded" : ""} ${className}`}>
       {/* Provider artwork is displayed directly; audio always uses the same-origin streaming API. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={title} loading="lazy" referrerPolicy="no-referrer" />
+      <img src={src} alt={title} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedSrc(src)} />
     </div>;
   }
 

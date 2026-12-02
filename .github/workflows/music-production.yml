@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   checks: write
 
 jobs:
@@ -81,3 +81,22 @@ jobs:
             mochy-music-web/docs/reports/vercel-smoke.json
             mochy-music-web/docs/reports/music-*.png
           if-no-files-found: warn
+      - name: Publish screenshots and report to this branch
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f docs/reports/vercel-smoke.json ]; then exit 0; fi
+          destination="docs/reports/production/${GITHUB_RUN_ID}"
+          mkdir -p "$destination"
+          cp docs/reports/vercel-smoke.json "$destination/report.json"
+          for screenshot in docs/reports/music-*.png; do
+            if [ -f "$screenshot" ]; then cp "$screenshot" "$destination/"; fi
+          done
+          git config user.name "mochy-verification"
+          git config user.email "actions@users.noreply.github.com"
+          git add "$destination"
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publish production evidence ${GITHUB_RUN_ID} [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

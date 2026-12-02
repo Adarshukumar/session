@@ -1,0 +1,213 @@
+{
+  "date": "2026-12-02T22:57:20.780Z",
+  "base": "https://mochy-music.vercel.app",
+  "mode": "live-providers",
+  "passed": 10,
+  "failed": 1,
+  "results": [
+    {
+      "name": "public redesigned UI and source capabilities",
+      "status": "passed",
+      "detail": {
+        "status": 200,
+        "buildRevision": "6b308b34731b9e615b0a676eb1647cfaafeef75d",
+        "sources": [
+          "audius",
+          "deezer",
+          "apple",
+          "youtube-opt-in"
+        ]
+      }
+    },
+    {
+      "name": "live home catalog has full tracks and honest previews",
+      "status": "passed",
+      "detail": {
+        "sections": 6,
+        "tracks": 60,
+        "full": 21,
+        "previews": 39,
+        "warnings": []
+      }
+    },
+    {
+      "name": "live search finds Blinding Lights by The Weeknd",
+      "status": "passed",
+      "detail": {
+        "results": 8,
+        "match": {
+          "id": "apple-1499386265",
+          "title": "Blinding Lights",
+          "artist": "The Weeknd",
+          "source": "Apple · 30-second preview"
+        }
+      }
+    },
+    {
+      "name": "Audius, Deezer, and Apple streams return exact range bytes",
+      "status": "passed",
+      "detail": [
+        {
+          "provider": "audius",
+          "position": "start",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/11953218",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "audius",
+          "position": "middle-probe",
+          "status": 206,
+          "bytes": 256,
+          "contentRange": "bytes 100000-100255/11953218",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "audius",
+          "position": "end",
+          "status": 206,
+          "bytes": 256,
+          "contentRange": "bytes 11952962-11953217/11953218",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "deezer",
+          "position": "start",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/479827",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "deezer",
+          "position": "middle-probe",
+          "status": 206,
+          "bytes": 256,
+          "contentRange": "bytes 100000-100255/479827",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "deezer",
+          "position": "end",
+          "status": 206,
+          "bytes": 256,
+          "contentRange": "bytes 479571-479826/479827",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "deezer-collection",
+          "title": "Befikre",
+          "previews": 7
+        },
+        {
+          "provider": "apple",
+          "position": "start",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/1030253",
+          "type": "audio/x-m4p"
+        },
+        {
+          "provider": "apple",
+          "position": "middle-probe",
+          "status": 206,
+          "bytes": 256,
+          "contentRange": "bytes 100000-100255/1030253",
+          "type": "audio/x-m4p"
+        },
+        {
+          "provider": "apple",
+          "position": "end",
+          "status": 206,
+          "bytes": 256,
+          "contentRange": "bytes 1029997-1030252/1030253",
+          "type": "audio/x-m4p"
+        }
+      ]
+    },
+    {
+      "name": "every Home catalog row returns playable audio bytes",
+      "status": "failed",
+      "error": "1/60 unavailable: [{\"id\":\"audius-QV1m13\",\"title\":\"DEE MAD - AIRBUS RIDDIM (Ft. Mc Nick) [Dabow Flip]\",\"provider\":\"audius\",\"status\":503,\"bytes\":40}]"
+    },
+    {
+      "name": "desktop Home renders and plays a real track",
+      "status": "passed",
+      "detail": {
+        "cards": 58,
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/audius/mRqz49r",
+          "paused": false,
+          "time": 0.410728,
+          "duration": 298.76,
+          "ready": 3
+        }
+      }
+    },
+    {
+      "name": "Search UI plays a real Deezer preview",
+      "status": "passed",
+      "detail": {
+        "title": "Nashe Si Chadh Gayi",
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/deezer/1198282232",
+          "paused": false,
+          "time": 0.420862,
+          "duration": 29.988563,
+          "ready": 4
+        }
+      }
+    },
+    {
+      "name": "Search UI plays the actual Apple preview",
+      "status": "passed",
+      "detail": {
+        "results": 5,
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/apple/1499386265",
+          "paused": false,
+          "time": 0.409252,
+          "duration": 30.000998,
+          "ready": 4
+        }
+      }
+    },
+    {
+      "name": "seeking, likes, playlists, import, and imported playback",
+      "status": "passed",
+      "detail": {
+        "likedVisible": true,
+        "playlistCreatedAndDeleted": true,
+        "importedAudio": {
+          "src": "blob:https://mochy-music.vercel.app/f003d964-59fd-4c4a-8adb-6c2bdaa2e75c",
+          "paused": false,
+          "time": 0.409252,
+          "duration": 48.13,
+          "ready": 4
+        },
+        "restoredAfterReload": true
+      }
+    },
+    {
+      "name": "mobile Home, Search, and player fit without horizontal overflow",
+      "status": "passed",
+      "detail": {
+        "viewport": 390,
+        "content": 390
+      }
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed",
+      "detail": {
+        "networkWarnings": [
+          "Failed to load resource: the server responded with a status of 502 ()",
+          "Failed to load resource: the server responded with a status of 503 ()"
+        ]
+      }
+    }
+  ],
+  "cleanupErrors": [],
+  "cleanupWarnings": []
+}

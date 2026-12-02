@@ -228,8 +228,12 @@ try {
     await page.getByRole("tab", { name: "Imports", exact: true }).click();
     const restoredImport = page.locator(".library-shelf .song-row").filter({ hasText: "ambient 1" }).first();
     await restoredImport.waitFor({ timeout: 15000 });
+    const restoredPosition = (await audioState()).time;
     await restoredImport.locator(".song-main").click();
-    await waitForPlayback("blob:");
+    await page.waitForFunction((previousTime) => {
+      const audio = document.querySelector("audio[data-active='true']");
+      return audio && !audio.paused && audio.readyState >= 3 && audio.currentSrc.startsWith("blob:") && audio.currentTime > previousTime + 0.25;
+    }, restoredPosition, { timeout: 45000 });
     await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
     return { likedVisible: true, playlistCreatedAndDeleted: true, importedAudio, restoredAfterReload: true };
   });

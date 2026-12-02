@@ -10,6 +10,7 @@ const responseHeaders = ["accept-ranges", "content-length", "content-range", "co
 async function stream(request: Request, provider: string, id: string) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   let sources: URL[];
+  let providerHeaders: Record<string, string> = {};
   try {
     if (provider === "audius") {
       if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) return new Response("Invalid Audius track ID", { status: 400 });
@@ -18,7 +19,9 @@ async function stream(request: Request, provider: string, id: string) {
     else if (provider === "youtube") {
       const kind = new URL(request.url).searchParams.get("kind") === "video" ? "video" : "audio";
       const quality = Number(new URL(request.url).searchParams.get("quality"));
-      sources = [await youtubeStream(id, kind, quality)];
+      const resolved = await youtubeStream(id, kind, quality);
+      sources = [resolved.url];
+      providerHeaders = resolved.headers;
     } else return new Response("Unknown music provider", { status: 404 });
   } catch (error) {
     return new Response(error instanceof Error ? error.message : "Music source unavailable", { status: 503 });
@@ -32,7 +35,7 @@ async function stream(request: Request, provider: string, id: string) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
-      const headers = new Headers({ "User-Agent": "Adu/1.0", Accept: "audio/*,video/*,*/*;q=0.8" });
+      const headers = new Headers({ "User-Agent": "Adu/1.0", Accept: "audio/*,video/*,*/*;q=0.8", ...providerHeaders });
       if (range) headers.set("Range", range);
       if (conditional) headers.set("If-None-Match", conditional);
       const upstream = await fetch(source, { headers, redirect: "follow", signal: controller.signal, cache: "no-store", method: probe ? "GET" : request.method });

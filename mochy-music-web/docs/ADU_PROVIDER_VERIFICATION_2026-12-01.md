@@ -15,12 +15,12 @@ YouTube personal accounts/private libraries, Apple/Spotify subscription streamin
 
 ## Local production checks
 
-Against an optimized `next start` server on port 3003:
+Against an optimized `next start` server on port 3004 at revision `22ee4b7`:
 
 - **19/19 API checks passed** (`docs/reports/api-tests.json`).
 - **19/19 integrated Chromium checks passed**, including the new YouTube official-video result/audio/video synchronization check.
 - **3/3 playback-transition checks passed** (`docs/reports/playback-transition-tests.json`).
-- **8/8 YouTube provider/format-selection assertions passed** (`npm run test:provider`), including thumbnail fallback, honest upload labels, album inheritance, VISIONOS-first client fallback, `720p` labels, muted visual selection, and 360p fallback.
+- **11/11 YouTube provider/format-selection assertions passed** (`npm run test:provider`), including thumbnail fallback, honest upload labels, album inheritance, VISIONOS-first client fallback, native VISIONOS request/visitor-ID fidelity, playability diagnostics, client-specific googlevideo headers, `720p` labels, muted visual selection, and 360p fallback.
 - Lyric parser, ESLint, TypeScript, and `next build` passed.
 - Desktop/mobile screenshots were reviewed after the Adu rename and provider UI changes.
 
@@ -30,4 +30,6 @@ The YouTube Chromium check uses a provider-shaped fixture and range-capable loca
 
 **Live YouTube acceptance is pending.** The local sandbox returned `fetch failed` for YouTube Music song and video searches. The API returned HTTP 200 with zero YouTube songs and explicit warnings rather than fabricated results. No successful YouTube search, album, audio stream, or video stream is claimed from that environment.
 
-The existing Vercel production URL remains https://mochy-music.vercel.app. A new Adu deployment and its external search/stream results will be recorded here only after the deployment reaches READY and the hosted responses are checked.
+The production URL is https://mochy-music.vercel.app. Revision `22ee4b7` reached READY/PROMOTED as deployment `dpl_3xaFF8VTdGXHRJBJ5x7sQ2LG4AYa`. External run `46968818000` passed **8/11 checks**: Adu UI/capabilities, live Home metadata, exact Apple search, Audius/Apple range bytes, desktop Audius playback, Apple Search playback, library/player interactions, and browser runtime errors.
+
+That run also established genuine hosted YouTube search results, a real eight-track album response, and HTTP 206 JPEG artwork. **YouTube audio and synchronized video remain unaccepted:** every resolver client returned no streaming data and 33/80 Home media checks failed. The mobile Search check also timed out while waiting for aggregate results. The subsequent native VISIONOS request correction and Apple-scoped mobile check require a new hosted run before either failure can be called fixed.

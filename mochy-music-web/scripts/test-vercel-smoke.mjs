@@ -272,8 +272,10 @@ try {
     await page.screenshot({ path: new URL("music-home-mobile.png", reportDirectory).pathname, fullPage: true });
     await page.locator(".noct-mobile-nav a[href='/search']").click();
     await page.getByRole("textbox", { name: "Search music" }).fill(online ? "Arijit Singh" : "Offline");
-    if (online) await page.locator(".noct-search-track-list .song-row").first().waitFor({ timeout: 45000 });
-    else await page.locator(".empty-music").waitFor({ timeout: 25000 });
+    if (online) {
+      await page.getByRole("button", { name: "Apple previews", exact: true }).click();
+      await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Apple" }).first().waitFor({ timeout: 45000 });
+    } else await page.locator(".empty-music").waitFor({ timeout: 25000 });
     await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });
     await page.locator(".noct-dock-open").click();
     await page.locator(".full-player").waitFor();

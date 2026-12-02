@@ -6,11 +6,124 @@ type SearchType = "song" | "video" | "album";
 type StreamKind = "audio" | "video";
 
 let clientPromise: Promise<Innertube> | null = null;
-const streamCache = new Map<string, { url: string; expires: number }>();
+const streamCache = new Map<string, { url: string; expires: number; headers: Record<string, string> }>();
+
+const VISION_OS_CLIENT = {
+  clientName: "VISIONOS",
+  clientVersion: "1.04",
+  clientId: "101",
+  clientScreen: "WATCH",
+  platform: "MOBILE",
+  osName: "visionOS",
+  osVersion: "26.6.0.23O770",
+  deviceMake: "Apple",
+  deviceModel: "RealityDevice17,1",
+  userAgent: "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)",
+} as const;
+const WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
+
+type PlayerPayload = {
+  context?: { client?: Record<string, unknown>; user?: Record<string, unknown> };
+  playbackContext?: unknown;
+  [key: string]: unknown;
+};
+
+function nativeVisionContext(original: Record<string, unknown> | undefined, visitorData?: string) {
+  return {
+    client: {
+      hl: typeof original?.hl === "string" ? original.hl : "en",
+      gl: typeof original?.gl === "string" ? original.gl : "US",
+      clientName: VISION_OS_CLIENT.clientName,
+      clientVersion: VISION_OS_CLIENT.clientVersion,
+      clientScreen: VISION_OS_CLIENT.clientScreen,
+      platform: VISION_OS_CLIENT.platform,
+      osName: VISION_OS_CLIENT.osName,
+      osVersion: VISION_OS_CLIENT.osVersion,
+      deviceMake: VISION_OS_CLIENT.deviceMake,
+      deviceModel: VISION_OS_CLIENT.deviceModel,
+      utcOffsetMinutes: 0,
+      ...(visitorData ? { visitorData } : {}),
+    },
+    user: {},
+  };
+}
+
+function nativeVisionHeaders(original: Headers, visitorData?: string) {
+  const headers = new Headers(original);
+  headers.set("Accept", "application/json");
+  headers.set("Accept-Language", "en-US,en;q=0.9");
+  headers.set("Cache-Control", "no-cache");
+  headers.set("Content-Type", "application/json");
+  headers.set("User-Agent", VISION_OS_CLIENT.userAgent);
+  headers.set("X-Goog-Api-Format-Version", "2");
+  headers.set("X-YouTube-Client-Name", VISION_OS_CLIENT.clientId);
+  headers.set("X-YouTube-Client-Version", VISION_OS_CLIENT.clientVersion);
+  headers.delete("Origin");
+  headers.delete("Referer");
+  headers.delete("X-Origin");
+  if (visitorData) headers.set("X-Goog-Visitor-Id", visitorData);
+  else headers.delete("X-Goog-Visitor-Id");
+  return headers;
+}
+
+/** Match the native Vision Pro player request instead of youtubei.js's older Safari-shaped preset. */
+export function createYoutubeFetch(fetcher: typeof fetch = fetch): typeof fetch {
+  let visitorPromise: Promise<string | undefined> | null = null;
+  const mintVisitor = () => {
+    if (!visitorPromise) {
+      visitorPromise = (async () => {
+        try {
+          const response = await fetcher("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false", {
+            method: "POST",
+            headers: nativeVisionHeaders(new Headers()),
+            body: JSON.stringify({ context: nativeVisionContext(undefined) }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!response.ok) return undefined;
+          const payload = await response.json() as { responseContext?: { visitorData?: unknown } };
+          return typeof payload.responseContext?.visitorData === "string" ? payload.responseContext.visitorData : undefined;
+        } catch {
+          return undefined;
+        }
+      })();
+    }
+    return visitorPromise;
+  };
+
+  return async (input, init) => {
+    const inputUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(inputUrl);
+    if (url.hostname === "www.youtube.com" && url.pathname === "/youtubei/v1/player" && typeof init?.body === "string") {
+      const payload = JSON.parse(init.body) as PlayerPayload;
+      if (payload.context?.client?.clientName === VISION_OS_CLIENT.clientName) {
+        const visitorData = await mintVisitor();
+        const originalHeaders = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
+        const headers = nativeVisionHeaders(originalHeaders, visitorData);
+        const body: PlayerPayload = { ...payload, context: nativeVisionContext(payload.context.client, visitorData) };
+        delete body.playbackContext;
+        url.search = "";
+        url.searchParams.set("prettyPrint", "false");
+        const response = await fetcher(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (response.ok) {
+          const player = await response.clone().json().catch(() => undefined) as { playabilityStatus?: { status?: string; reason?: string } } | undefined;
+          const status = player?.playabilityStatus?.status;
+          if (status && status !== "OK") throw new Error(`VISIONOS ${status}: ${player?.playabilityStatus?.reason || "No reason supplied"}`.slice(0, 240));
+        }
+        return response;
+      }
+    }
+    return fetcher(input, init);
+  };
+}
 
 function youtubeClient() {
   if (!clientPromise) {
-    clientPromise = Innertube.create({ retrieve_player: true, generate_session_locally: true }).catch((error) => {
+    clientPromise = Innertube.create({ retrieve_player: true, generate_session_locally: true, fetch: createYoutubeFetch() }).catch((error) => {
       clientPromise = null;
       throw error;
     });
@@ -160,7 +273,7 @@ export async function resolveYoutubeFormat(youtube: Innertube, id: string, kind:
       const format = kind === "audio"
         ? await youtube.getStreamingData(id, { type: "audio", format: "mp4", quality: "best", client })
         : await youtubeVideoFormat(youtube, id, quality, client);
-      if (format.url) return format;
+      if (format.url) return { url: format.url, client };
       failures.push(`${client}: no media URL`);
     } catch (error) {
       failures.push(`${client}: ${error instanceof Error ? error.message.slice(0, 100) : "stream unavailable"}`);
@@ -169,19 +282,42 @@ export async function resolveYoutubeFormat(youtube: Innertube, id: string, kind:
   throw new Error(`YouTube media unavailable (${failures.join("; ")})`);
 }
 
+export function youtubeStreamHeaders(client: StreamClient) {
+  const headers: Record<string, string> = {
+    Accept: "*/*",
+    "Accept-Language": "en-US,en;q=0.9",
+    Origin: "https://www.youtube.com",
+    Referer: "https://www.youtube.com/",
+    "User-Agent": WEB_USER_AGENT,
+  };
+  if (client === "VISIONOS") headers["User-Agent"] = VISION_OS_CLIENT.userAgent;
+  if (client === "ANDROID_VR") headers["User-Agent"] = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+  if (client === "YTSTUDIO_ANDROID") headers["User-Agent"] = "com.google.android.apps.youtube.creator/25.03.101 (Linux; U; Android 15; en_US; Pixel 9 Pro Fold; Build/AP3A.241005.015.A2; Cronet/132.0.6779.0)";
+  if (client === "YTMUSIC") {
+    headers.Origin = "https://music.youtube.com";
+    headers.Referer = "https://music.youtube.com/";
+  }
+  if (client === "WEB_CREATOR") {
+    headers.Origin = "https://studio.youtube.com";
+    headers.Referer = "https://studio.youtube.com/";
+  }
+  return headers;
+}
+
 export async function youtubeStream(id: string, kind: StreamKind = "audio", quality = 720) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID");
   const normalizedQuality = quality === 360 ? 360 : 720;
   const key = `${id}:${kind}:${normalizedQuality}`;
   const cached = streamCache.get(key);
-  if (cached && cached.expires > Date.now() + 60_000) return new URL(cached.url);
+  if (cached && cached.expires > Date.now() + 60_000) return { url: new URL(cached.url), headers: cached.headers };
   const youtube = await youtubeClient();
   const format = await resolveYoutubeFormat(youtube, id, kind, normalizedQuality);
   if (!format.url || !/^https:\/\/[^/]*googlevideo\.com\//.test(format.url)) throw new Error("YouTube did not supply a playable media URL");
-  streamCache.set(key, { url: format.url, expires: Date.now() + 4 * 60 * 60 * 1000 });
+  const headers = youtubeStreamHeaders(format.client);
+  streamCache.set(key, { url: format.url, expires: Date.now() + 4 * 60 * 60 * 1000, headers });
   if (streamCache.size > 100) {
     const oldest = streamCache.keys().next().value;
     if (oldest) streamCache.delete(oldest);
   }
-  return new URL(format.url);
+  return { url: new URL(format.url), headers };
 }

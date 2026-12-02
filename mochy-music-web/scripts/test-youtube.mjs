@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { YTNodes } from "youtubei.js";
-import { normalizeYoutubeAlbum, resolveYoutubeFormat, youtubeSong, youtubeVideoFormat } from "../lib/server/youtube.ts";
+import { createYoutubeFetch, normalizeYoutubeAlbum, resolveYoutubeFormat, youtubeSong, youtubeStreamHeaders, youtubeVideoFormat } from "../lib/server/youtube.ts";
 import { getVideoUrl } from "../lib/data.ts";
 
 const song = new YTNodes.MusicResponsiveListItem({
@@ -87,4 +87,54 @@ const resolved = await resolveYoutubeFormat({
 }, "dQw4w9WgXcQ", "audio", 720);
 assert.equal(resolved.url, "https://rr1.googlevideo.com/fixture");
 assert.deepEqual(clientWalk, ["VISIONOS", "YTMUSIC"]);
+assert.equal(resolved.client, "YTMUSIC");
 console.log("PASS Mochy-compatible VISIONOS-first client walk falls through unavailable stream responses");
+
+const nativeRequests = [];
+const nativeFetch = createYoutubeFetch(async (input, init) => {
+  const request = new Request(input, init);
+  nativeRequests.push({ url: request.url, headers: request.headers, body: await request.clone().text() });
+  if (new URL(request.url).pathname.endsWith("/visitor_id")) return Response.json({ responseContext: { visitorData: "native-visitor" } });
+  return Response.json({ playabilityStatus: { status: "OK" }, streamingData: { adaptiveFormats: [] } });
+});
+await nativeFetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&alt=json", {
+  method: "POST",
+  headers: { Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/", "X-Origin": "https://www.youtube.com" },
+  body: JSON.stringify({ context: { client: { clientName: "VISIONOS", hl: "en", gl: "US", browserName: "Chrome" }, user: { lockedSafetyMode: false } }, videoId: "dQw4w9WgXcQ", playbackContext: { contentPlaybackContext: { signatureTimestamp: 123 } } }),
+});
+assert.equal(nativeRequests.length, 2);
+const playerRequest = nativeRequests[1];
+const playerBody = JSON.parse(playerRequest.body);
+assert.equal(new URL(playerRequest.url).search, "?prettyPrint=false");
+assert.equal(playerBody.context.client.clientVersion, "1.04");
+assert.equal(playerBody.context.client.clientScreen, "WATCH");
+assert.equal(playerBody.context.client.deviceModel, "RealityDevice17,1");
+assert.equal(playerBody.context.client.visitorData, "native-visitor");
+assert.equal(playerBody.context.client.browserName, undefined);
+assert.equal(playerBody.playbackContext, undefined);
+assert.match(playerRequest.headers.get("user-agent"), /^com\.google\.visionos\.youtube\/1\.04/);
+assert.equal(playerRequest.headers.get("x-goog-api-format-version"), "2");
+assert.equal(playerRequest.headers.get("x-goog-visitor-id"), "native-visitor");
+assert.equal(playerRequest.headers.get("origin"), null);
+assert.equal(playerRequest.headers.get("referer"), null);
+assert.equal(playerRequest.headers.get("x-origin"), null);
+console.log("PASS native VISIONOS context, visitor ID, headers, and playback payload match the Android client");
+
+const refusedFetch = createYoutubeFetch(async (input) => {
+  const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+  if (url.pathname.endsWith("/visitor_id")) return Response.json({ responseContext: { visitorData: "native-visitor" } });
+  return Response.json({ playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you’re not a bot" } });
+});
+await assert.rejects(() => refusedFetch("https://www.youtube.com/youtubei/v1/player", {
+  method: "POST",
+  body: JSON.stringify({ context: { client: { clientName: "VISIONOS" } }, videoId: "dQw4w9WgXcQ" }),
+}), /VISIONOS LOGIN_REQUIRED: Sign in to confirm you’re not a bot/);
+console.log("PASS native player failures retain YouTube's playability reason");
+
+const visionHeaders = youtubeStreamHeaders("VISIONOS");
+assert.match(visionHeaders["User-Agent"], /^com\.google\.visionos\.youtube\/1\.04/);
+assert.equal(visionHeaders.Origin, "https://www.youtube.com");
+const musicHeaders = youtubeStreamHeaders("YTMUSIC");
+assert.equal(musicHeaders.Origin, "https://music.youtube.com");
+assert.equal(musicHeaders.Referer, "https://music.youtube.com/");
+console.log("PASS googlevideo requests retain the resolved client's required origin and user agent");

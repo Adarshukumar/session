@@ -2,7 +2,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const raw = new URL(request.url).searchParams.get("url");
+  const requestUrl = new URL(request.url);
+  const raw = requestUrl.searchParams.get("url");
+  const probe = requestUrl.searchParams.get("probe") === "1";
   if (!raw) return new Response("Artwork URL required", { status: 400 });
   let source: URL;
   try { source = new URL(raw); } catch { return new Response("Invalid artwork URL", { status: 400 }); }
@@ -11,7 +13,7 @@ export async function GET(request: Request) {
   }
   try {
     const upstream = await fetch(source, {
-      headers: { Accept: "image/avif,image/webp,image/*", "User-Agent": "Adu/1.0" },
+      headers: { Accept: "image/avif,image/webp,image/*", "User-Agent": "Adu/1.0", ...(probe ? { Range: "bytes=0-0" } : {}) },
       signal: AbortSignal.timeout(10_000),
       next: { revalidate: 86_400 },
     });
@@ -19,6 +21,11 @@ export async function GET(request: Request) {
     if (!upstream.ok || !/^image\/(?:jpeg|png|webp|avif)$/.test(type)) {
       await upstream.body?.cancel();
       return new Response("Artwork unavailable", { status: 502 });
+    }
+    if (probe) {
+      const result = { available: true, upstreamStatus: upstream.status, contentType: type, contentRange: upstream.headers.get("content-range"), contentLength: upstream.headers.get("content-length") };
+      await upstream.body?.cancel();
+      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     }
     return new Response(upstream.body, {
       status: 200,

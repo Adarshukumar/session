@@ -243,7 +243,7 @@ function VideoPlayer() {
       <video ref={setVideoRef} className={`video-surface video-fit--${videoFit}`} muted playsInline preload="auto" aria-label={`${currentSong.title} synchronized visual`} onClick={togglePlay} />
       {!isPlaying && <button className="video-center-play" onClick={togglePlay} aria-label="Play video"><Play size={38} fill="currentColor" /></button>}
       {videoBuffering && <span className="video-buffering"><LoaderCircle size={20} className="spin" /> Buffering visual</span>}
-      <span className="video-demo-label">{currentSong.mediaKind === "demo" ? "ORIGINAL LOCAL VISUAL · AUDIO SYNC" : currentSong.mediaKind === "youtube" ? "YOUTUBE MUSIC · OFFICIAL VIDEO" : "IMPORTED VIDEO · AUDIO SYNC"}</span>
+      <span className="video-demo-label">{currentSong.mediaKind === "demo" ? "ORIGINAL LOCAL VISUAL · AUDIO SYNC" : currentSong.mediaKind === "youtube" ? currentSong.sourceLabel?.includes("official video") ? "YOUTUBE MUSIC · OFFICIAL VIDEO" : "YOUTUBE MUSIC · VIDEO" : "IMPORTED VIDEO · AUDIO SYNC"}</span>
       {videoError && <span className="video-error" role="alert">{videoError}</span>}
       <div className="video-utility-controls">
         <select aria-label="Video quality" value={videoQuality} onChange={(event) => setVideoQuality(event.target.value as typeof videoQuality)}><option value="auto">Auto · {typeof window !== "undefined" && window.innerWidth < 700 ? "360p" : "720p"}</option><option value="360">360p</option><option value="720">720p</option></select>

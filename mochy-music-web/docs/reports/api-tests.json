@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-02T19:16:18.764Z",
+  "date": "2026-12-02T19:55:22.837Z",
   "base": "http://127.0.0.1:3003",
   "passed": 19,
   "failed": 0,
@@ -7,27 +7,27 @@
     {
       "name": "state and security headers",
       "status": "passed",
-      "durationMs": 48
+      "durationMs": 95
     },
     {
       "name": "full media and HEAD metadata",
       "status": "passed",
-      "durationMs": 9
+      "durationMs": 14
     },
     {
       "name": "bounded range returns exact bytes",
       "status": "passed",
-      "durationMs": 14
+      "durationMs": 16
     },
     {
       "name": "suffix and open-ended ranges",
       "status": "passed",
-      "durationMs": 12
+      "durationMs": 21
     },
     {
       "name": "invalid ranges and filename allowlist",
       "status": "passed",
-      "durationMs": 28
+      "durationMs": 41
     },
     {
       "name": "download content disposition",
@@ -37,62 +37,62 @@
     {
       "name": "state validation rejects malformed data",
       "status": "passed",
-      "durationMs": 14
+      "durationMs": 20
     },
     {
       "name": "favorite round trip",
       "status": "passed",
-      "durationMs": 15
+      "durationMs": 19
     },
     {
       "name": "history recording",
       "status": "passed",
-      "durationMs": 8
+      "durationMs": 10
     },
     {
       "name": "playlist create, update, and delete",
       "status": "passed",
-      "durationMs": 20
+      "durationMs": 49
     },
     {
       "name": "real MP3 import and uploaded range stream",
       "status": "passed",
-      "durationMs": 27
+      "durationMs": 35
     },
     {
       "name": "invalid media rejected without a library row",
       "status": "passed",
-      "durationMs": 26
+      "durationMs": 24
     },
     {
       "name": "import deletion removes stream",
       "status": "passed",
-      "durationMs": 11
+      "durationMs": 15
     },
     {
       "name": "capability manifest distinguishes external services",
       "status": "passed",
-      "durationMs": 4
+      "durationMs": 6
     },
     {
       "name": "catalog failures remain explicit and keep original offline media",
       "status": "passed",
-      "durationMs": 57
+      "durationMs": 381
     },
     {
       "name": "lyrics never fabricate a result when providers are unavailable",
       "status": "passed",
-      "durationMs": 40
+      "durationMs": 51
     },
     {
       "name": "dynamic collection rejects invalid provider identifiers",
       "status": "passed",
-      "durationMs": 5
+      "durationMs": 7
     },
     {
       "name": "translation validates payloads and exposes upstream failure",
       "status": "passed",
-      "durationMs": 41
+      "durationMs": 26
     },
     {
       "name": "backup rejects malformed versions without mutating state",

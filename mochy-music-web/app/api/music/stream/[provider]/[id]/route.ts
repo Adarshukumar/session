@@ -24,7 +24,8 @@ async function stream(request: Request, provider: string, id: string) {
     return new Response(error instanceof Error ? error.message : "Music source unavailable", { status: 503 });
   }
 
-  const range = request.headers.get("range");
+  const probe = new URL(request.url).searchParams.get("probe") === "1";
+  const range = probe ? "bytes=0-0" : request.headers.get("range");
   const conditional = request.headers.get("if-none-match");
   let lastStatus = 503;
   for (const source of sources) {
@@ -34,12 +35,17 @@ async function stream(request: Request, provider: string, id: string) {
       const headers = new Headers({ "User-Agent": "Adu/1.0", Accept: "audio/*,video/*,*/*;q=0.8" });
       if (range) headers.set("Range", range);
       if (conditional) headers.set("If-None-Match", conditional);
-      const upstream = await fetch(source, { headers, redirect: "follow", signal: controller.signal, cache: "no-store" });
+      const upstream = await fetch(source, { headers, redirect: "follow", signal: controller.signal, cache: "no-store", method: probe ? "GET" : request.method });
       const contentType = upstream.headers.get("content-type") ?? "";
       if (!upstream.ok || (!/^(?:audio|video)\//.test(contentType) && !contentType.includes("application/octet-stream"))) {
         lastStatus = upstream.ok ? 502 : upstream.status;
         await upstream.body?.cancel();
         continue;
+      }
+      if (probe) {
+        const result = { provider, available: true, upstreamStatus: upstream.status, contentType, contentRange: upstream.headers.get("content-range"), acceptRanges: upstream.headers.get("accept-ranges"), contentLength: upstream.headers.get("content-length") };
+        await upstream.body?.cancel();
+        return Response.json(result, { headers: { "Cache-Control": "no-store" } });
       }
       const output = new Headers({ "Cache-Control": "private, max-age=0, must-revalidate", "X-Content-Type-Options": "nosniff", "X-Music-Provider": provider });
       responseHeaders.forEach((name) => { const value = upstream.headers.get(name); if (value) output.set(name, value); });

@@ -8,7 +8,7 @@ async function youtubeCollection(id: string): Promise<CollectionDetail> {
   return {
     id: album.id, title: album.title, artist: album.artist,
     artistId: album.songs[0]?.artistId ?? "youtube-artist-unknown",
-    year: album.subtitle.split(" · ")[0] || "YouTube Music",
+    year: /^\d{4}$/.test(album.subtitle.split(" · ")[0]) ? album.subtitle.split(" · ")[0] : "YouTube Music",
     artworkUrl: album.artworkUrl, cover: "static", accent: "#ff655f",
     description: "Album metadata and full-track playback resolved from YouTube Music. Availability is controlled by YouTube for each item.",
     songs: album.songs, sourceLabel: "YouTube Music · Full-track catalog",

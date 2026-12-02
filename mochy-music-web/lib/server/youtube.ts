@@ -39,13 +39,16 @@ export function youtubeSong(item: MusicItem): Song | null {
   if (!id || !title || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
   if (item.item_type !== "song" && item.item_type !== "video") return null;
   const isVideo = item.item_type === "video";
+  const titleRun = item.flex_columns?.[0]?.title.runs?.[0];
+  const videoType = titleRun && "endpoint" in titleRun ? titleRun.endpoint?.payload?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType : undefined;
+  const officialVideo = isVideo && videoType === "MUSIC_VIDEO_TYPE_OMV";
   const duration = Math.max(1, Math.round(item.duration?.seconds || 180));
-  const art = artwork(item.thumbnails?.at(-1)?.url);
+  const art = artwork(item.thumbnails?.at(-1)?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`);
   return {
     id: `youtube:${id}`,
     title,
     artist: artistFor(item),
-    album: item.album?.name || (isVideo ? "Official YouTube Music video" : "YouTube Music"),
+    album: item.album?.name || (isVideo ? officialVideo ? "Official YouTube Music video" : "YouTube Music video" : "YouTube Music"),
     duration,
     originalDuration: duration,
     cover: "static" satisfies CoverVariant,
@@ -55,7 +58,7 @@ export function youtubeSong(item: MusicItem): Song | null {
     videoUrl: isVideo ? `/api/music/stream/youtube/${id}?kind=video&quality=720` : undefined,
     mediaKind: "youtube",
     playbackType: "full",
-    sourceLabel: isVideo ? "YouTube Music · official video" : "YouTube Music",
+    sourceLabel: isVideo ? officialVideo ? "YouTube Music · official video" : "YouTube Music · video" : "YouTube Music",
     artistId: `youtube-artist-${item.artists?.[0]?.channel_id || item.authors?.[0]?.channel_id || "unknown"}`,
     collectionId: item.album?.id ? `youtube-collection-${item.album.id}` : "youtube",
     externalUrl: `https://music.youtube.com/watch?v=${id}`,
@@ -99,11 +102,11 @@ export async function youtubeHome() {
   const results = await Promise.allSettled([
     searchYouTube(queries[0], "song"), searchYouTube(queries[1], "song"), searchYouTube(queries[2], "video"),
   ]);
-  const labels = ["YouTube Music · global picks", "Fresh on YouTube Music", "Official music videos"];
+  const labels = ["YouTube Music · global picks", "Fresh on YouTube Music", "YouTube Music videos"];
   const descriptions = [
     "Full-length songs and original artwork from YouTube Music.",
     "A fresh YouTube Music discovery shelf alongside Adu's open and preview catalogs.",
-    "Official music videos with synchronized audio and visual playback in Adu.",
+    "Provider-identified music videos with synchronized audio and visual playback in Adu. Official uploads are labelled individually.",
   ];
   const sections = results.flatMap((result, index) => {
     if (result.status !== "fulfilled" || !result.value.songs.length) return [];
@@ -116,13 +119,21 @@ export async function youtubeAlbum(browseId: string) {
   if (!/^MPR[A-Za-z0-9_-]{5,100}$/.test(browseId)) throw new Error("Invalid YouTube Music album ID");
   const youtube = await youtubeClient();
   const album = await youtube.music.getAlbum(browseId);
-  const songs = album.contents.map(youtubeSong).filter((song): song is Song => Boolean(song));
+  return normalizeYoutubeAlbum(album, browseId);
+}
+
+export function normalizeYoutubeAlbum(album: YTMusic.Album, browseId: string) {
   const title = album.header?.title?.toString() || "YouTube Music album";
+  const headerArtwork = artwork(album.header && "thumbnails" in album.header ? album.header.thumbnails?.at(-1)?.url : album.header && "thumbnail" in album.header ? album.header.thumbnail?.contents?.at(-1)?.url : undefined);
+  const collectionId = `youtube-collection-${browseId}`;
+  const songs = album.contents.map(youtubeSong).filter((song): song is Song => Boolean(song))
+    .map((song) => ({ ...song, album: title, collectionId, artworkUrl: song.artworkUrl || headerArtwork }));
+  const responsiveArtist = album.header && "strapline_text_one" in album.header ? album.header.strapline_text_one?.toString() : "";
   return {
     id: `youtube:${browseId}`, title,
     subtitle: `${album.header && "year" in album.header ? album.header.year || "" : ""}${songs.length ? ` · ${songs.length} songs` : ""}`.replace(/^ · /, ""),
-    artist: album.header && "author" in album.header ? album.header.author?.name || "YouTube Music" : "YouTube Music",
-    artworkUrl: artwork(album.header && "thumbnails" in album.header ? album.header.thumbnails?.at(-1)?.url : album.header && "thumbnail" in album.header ? album.header.thumbnail?.contents?.at(-1)?.url : undefined),
+    artist: album.header && "author" in album.header ? album.header.author?.name || songs[0]?.artist || "YouTube Music" : responsiveArtist || songs[0]?.artist || "YouTube Music",
+    artworkUrl: headerArtwork || songs[0]?.artworkUrl,
     songs,
   };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { YTNodes } from "youtubei.js";
-import { youtubeSong, youtubeVideoFormat } from "../lib/server/youtube.ts";
+import { normalizeYoutubeAlbum, youtubeSong, youtubeVideoFormat } from "../lib/server/youtube.ts";
 import { getVideoUrl } from "../lib/data.ts";
 
 const song = new YTNodes.MusicResponsiveListItem({
@@ -28,6 +28,9 @@ assert.equal(normalized.videoUrl, undefined);
 assert.match(normalized.audioUrl, /^\/api\/music\/stream\/youtube\//);
 assert.match(normalized.artworkUrl, /^\/api\/music\/artwork\/youtube\?url=/);
 console.log("PASS YouTube song metadata, identity, album, artwork, and audio route");
+song.thumbnail = undefined;
+assert.match(youtubeSong(song).artworkUrl, /i\.ytimg\.com%2Fvi%2FdQw4w9WgXcQ%2Fhqdefault\.jpg/);
+console.log("PASS missing song thumbnails use the official YouTube video artwork fallback");
 
 const video = new YTNodes.MusicResponsiveListItem({
   navigationEndpoint: { watchEndpoint: { videoId: "dQw4w9WgXcQ" } },
@@ -42,6 +45,19 @@ assert.equal(normalizedVideo.videoUrl, "/api/music/stream/youtube/dQw4w9WgXcQ?ki
 assert.equal(getVideoUrl(normalizedVideo, 360), "/api/music/stream/youtube/dQw4w9WgXcQ?kind=video&quality=360");
 assert.match(normalizedVideo.sourceLabel, /official video/);
 console.log("PASS official-video detection and quality-specific same-origin route");
+video.flex_columns[0].title.runs[0].endpoint.payload.watchEndpointMusicSupportedConfigs.watchEndpointMusicConfig.musicVideoType = "MUSIC_VIDEO_TYPE_UGC";
+assert.equal(youtubeSong(video).sourceLabel, "YouTube Music · video");
+console.log("PASS user uploads are not mislabelled as official videos");
+
+const album = normalizeYoutubeAlbum({
+  header: { title: { toString: () => "Fixture Album" }, strapline_text_one: { toString: () => "Fixture Artist" }, thumbnail: null },
+  contents: [video],
+}, "MPREb_fixtureAlbum");
+assert.equal(album.artist, "Fixture Artist");
+assert.equal(album.songs[0].album, "Fixture Album");
+assert.equal(album.songs[0].collectionId, "youtube-collection-MPREb_fixtureAlbum");
+assert.ok(album.songs[0].artworkUrl);
+console.log("PASS album tracks inherit opened album identity, collection routing, and artwork");
 
 const nonMusic = new YTNodes.MusicResponsiveListItem({ flexColumns: [{ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: "Unrelated upload" }] } } }] });
 assert.equal(youtubeSong(nonMusic), null);

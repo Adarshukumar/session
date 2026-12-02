@@ -33,7 +33,7 @@ function Transport({ compact = false }: { compact?: boolean }) {
 function SongMeta() {
   const { currentSong, liked, toggleLike, openSongMenu, preferences } = usePlayer();
   return <div className="full-song-meta">
-    <div><span className="source-badge">{currentSong.mediaKind === "local" ? "LOCAL IMPORT" : "ORIGINAL DEMO PREVIEW"}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
+    <div><span className={`source-badge source-badge--${currentSong.playbackType ?? "full"}`}>{currentSong.sourceLabel ?? (currentSong.mediaKind === "local" ? "YOUR LOCAL IMPORT" : "ORIGINAL MOCHY SOUNDSCAPE")}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
     <div className="full-song-actions"><IconButton label={liked.has(currentSong.id) ? "Unlike song" : "Like song"} className={liked.has(currentSong.id) ? "is-liked" : ""} onClick={() => toggleLike()}><Heart size={22} fill={liked.has(currentSong.id) ? "currentColor" : "none"} /></IconButton><IconButton label="Song options" onClick={() => openSongMenu(currentSong.id)}><MoreHorizontal size={22} /></IconButton></div>
   </div>;
 }
@@ -55,7 +55,7 @@ function PlayerCover() {
     onPointerLeave={clearHold}
     whileTap={{ scale: 0.975, rotate: 0.5 }}
   >
-    <Artwork variant={currentSong.cover} title={`${currentSong.album} artwork`} rounded={coverStyle !== "edge"} />
+    <Artwork variant={currentSong.cover} src={currentSong.artworkUrl} title={`${currentSong.album} artwork`} rounded={coverStyle !== "edge"} />
     {coverStyle === "disc" && <span className="disc-hole" />}
     {preferences.holdForStyles && <span className="cover-gesture-hint">Hold to customize</span>}
   </motion.div>;
@@ -89,6 +89,10 @@ function VolumeControl() {
 
 function LyricsPanel() {
   const { progress, seek, setPlayerPage, currentSong } = usePlayer();
+  if (currentSong.mediaKind !== "demo") return <motion.div className="player-page lyrics-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <div className="player-page-header"><div><span className="eyebrow">LYRICS</span><h2>{currentSong.title}</h2></div><IconButton label="Close lyrics" onClick={() => setPlayerPage("cover")}><X size={21} /></IconButton></div>
+    <div className="remote-lyrics-empty"><ListMusic size={35} /><h3>No invented lyrics here.</h3><p>{currentSong.sourceLabel ?? "This provider"} does not supply synchronized lyrics through this integration.</p>{currentSong.externalUrl && <a href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official track page</a>}</div>
+  </motion.div>;
   let activeIndex = 0;
   lyrics.forEach((line, index) => { if (progress >= line.time) activeIndex = index; });
   return <motion.div className="player-page lyrics-page" initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 25 }}>
@@ -114,7 +118,7 @@ function QueuePanel() {
 function QueueRow({ id, current = false, index }: { id: string; current?: boolean; index?: number }) {
   const { playSong, queue, isPlaying, allSongs } = usePlayer();
   const song = allSongs.find((item) => item.id === id) ?? getSong(id);
-  return <button className={`queue-row ${current ? "is-current" : ""}`} onClick={() => playSong(id, queue)}><span className="queue-index">{current ? <PlayingBars active={isPlaying} /> : index}</span><Artwork variant={song.cover} title="" rounded /><span><strong>{song.title}</strong><small>{song.artist}</small></span><Play size={17} /></button>;
+  return <button className={`queue-row ${current ? "is-current" : ""}`} onClick={() => playSong(id, queue)}><span className="queue-index">{current ? <PlayingBars active={isPlaying} /> : index}</span><Artwork variant={song.cover} src={song.artworkUrl} title="" rounded /><span><strong>{song.title}</strong><small>{song.artist}</small></span><Play size={17} /></button>;
 }
 
 const playerStyles: { id: PlayerStyle; name: string; detail: string }[] = [
@@ -134,7 +138,7 @@ function StyleStudio() {
   return <AnimatePresence>{studioOpen && <motion.div className="style-studio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
     <header><IconButton label="Close styles" onClick={() => setStudioOpen(false)}><ChevronLeft size={22} /></IconButton><div><h2>Styles</h2><p>Make the player yours</p></div><MochyLogo /></header>
     <div className="style-cards">{playerStyles.map((style, index) => <motion.button key={style.id} className={`style-card style-card--${style.id} ${playerStyle === style.id ? "is-selected" : ""}`} onClick={() => setPlayerStyle(style.id)} initial={{ opacity: 0, y: 45 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.035 }}>
-      <div className="style-preview"><Artwork variant={currentSong.cover} title="" rounded /><div className="style-preview-copy"><span>{currentSong.title}</span><i /><i /></div>{style.id === "ipod" && <div className="mini-click-wheel" />}{style.id === "bedside" && <strong className="preview-clock">10:24</strong>}{style.id === "timeline" && <strong className="preview-time">01:24</strong>}</div>
+      <div className="style-preview"><Artwork variant={currentSong.cover} src={currentSong.artworkUrl} title="" rounded /><div className="style-preview-copy"><span>{currentSong.title}</span><i /><i /></div>{style.id === "ipod" && <div className="mini-click-wheel" />}{style.id === "bedside" && <strong className="preview-clock">10:24</strong>}{style.id === "timeline" && <strong className="preview-time">01:24</strong>}</div>
       <div className="style-card-label"><span><strong>{style.name}</strong><small>{style.detail}</small></span>{playerStyle === style.id && <span className="selected-dot" />}</div>
     </motion.button>)}</div>
     <div className="studio-actions"><button onClick={() => { setStudioOpen(false); setEditorOpen(true); }}><SlidersHorizontal size={18} />Edit current style</button><button className="primary-button" onClick={() => setStudioOpen(false)}>Done</button></div>
@@ -279,15 +283,16 @@ function ActivePlayerStyle() {
 }
 
 export function FullPlayer() {
-  const { expanded, closePlayer, currentSong, playerPage, backgroundStyle, setStudioOpen, playerStyle, progress } = usePlayer();
+  const { expanded, closePlayer, currentSong, playerPage, backgroundStyle, setStudioOpen, playerStyle, progress, mediaError } = usePlayer();
   return <AnimatePresence>{expanded && <motion.div
     className={`full-player player-style--${playerStyle} bg--${backgroundStyle}`}
     style={{ "--player-accent": currentSong.accent } as React.CSSProperties}
     initial={{ y: "100%", borderRadius: 28 }} animate={{ y: 0, borderRadius: 0 }} exit={{ y: "100%", borderRadius: 28 }}
     transition={{ type: "spring", damping: 30, stiffness: 260 }}
   >
-    <div className="full-player-background" aria-hidden="true"><Artwork variant={currentSong.cover} title="" /><div /></div>
+    <div className="full-player-background" aria-hidden="true"><Artwork variant={currentSong.cover} src={currentSong.artworkUrl} title="" /><div /></div>
     <header className="full-player-header"><IconButton label="Close player" onClick={closePlayer}><ChevronDown size={26} /></IconButton><div><span>PLAYING FROM YOUR LIBRARY</span><strong>{currentSong.album}</strong></div><IconButton label="Open player styles" onClick={() => setStudioOpen(true)}><Settings2 size={20} /></IconButton></header>
+    {mediaError && <div className="full-player-media-error" role="alert">{mediaError} Choose another track or retry.</div>}
     <div className="full-player-body"><ActivePlayerStyle /></div>
     <AnimatePresence mode="wait">{playerPage === "lyrics" && <LyricsPanel key="lyrics" />}{playerPage === "queue" && <QueuePanel key="queue" />}</AnimatePresence>
     <div className="player-global-progress" style={{ transform: `scaleX(${progress / currentSong.duration})` }} />

@@ -6,6 +6,7 @@ type Props = {
   title?: string;
   className?: string;
   rounded?: boolean;
+  src?: string;
 };
 
 const palettes: Record<CoverVariant, [string, string, string]> = {
@@ -27,9 +28,17 @@ const palettes: Record<CoverVariant, [string, string, string]> = {
   verity: ["#dfe7ec", "#778b98", "#20272c"],
 };
 
-export function Artwork({ variant, title = "Album artwork", className = "", rounded = false }: Props) {
+export function Artwork({ variant, title = "Album artwork", className = "", rounded = false, src }: Props) {
   const uid = useId().replaceAll(":", "");
   const [dark, mid, light] = palettes[variant];
+
+  if (src) {
+    return <div className={`artwork ${rounded ? "artwork--rounded" : ""} ${className}`}>
+      {/* Provider artwork is displayed directly; audio always uses the same-origin streaming API. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={title} loading="lazy" referrerPolicy="no-referrer" />
+    </div>;
+  }
 
   if (variant === "rick" || variant === "verity") {
     return (

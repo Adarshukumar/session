@@ -7,6 +7,12 @@ export async function GET() {
       persistentLibrary: true, imports: true, audioPlayback: true, videoPlayback: true,
       rangeStreaming: true, downloads: true, webAudio: true, mediaSession: true,
     },
+    catalog: {
+      audius: { configured: true, playback: "full", source: "Open Audio Protocol tracks marked streamable by Audius" },
+      apple: { configured: true, playback: "preview", durationSeconds: 30, source: "Official iTunes Search API previews" },
+      commercialSubstitutions: false,
+      serverPersistence: "SQLite and imports use the runtime filesystem; Vercel storage is ephemeral, not cloud sync",
+    },
     external: {
       youtube: { configured: false, reason: "No YouTube provider, API credentials, or licensed stream relay is configured." },
       spotify: { configured: false, reason: "No Spotify OAuth credentials or playback SDK session is configured." },

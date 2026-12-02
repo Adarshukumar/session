@@ -29,8 +29,34 @@ export type Song = {
   plays?: string;
   audioUrl: string;
   videoUrl?: string;
-  mediaKind: "demo" | "local";
+  mediaKind: "demo" | "local" | "audius" | "apple";
   mimeType?: string;
+  artworkUrl?: string;
+  playbackType?: "full" | "preview";
+  sourceLabel?: string;
+  externalUrl?: string;
+  genre?: string;
+  playCount?: number;
+  originalDuration?: number;
+};
+
+export type CatalogSection = {
+  id: string;
+  title: string;
+  subtitle: string;
+  songs: Song[];
+};
+
+export type CatalogResponse = {
+  sections: CatalogSection[];
+  warnings: string[];
+  generatedAt: string;
+};
+
+export type MusicSearchResponse = {
+  query: string;
+  songs: Song[];
+  warnings: string[];
 };
 
 export type Collection = {

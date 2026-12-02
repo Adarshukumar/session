@@ -1,49 +1,82 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Clock3, Search, Sparkles, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Artwork } from "./artwork";
-import { ArtistCard, CollectionCard, SongRow } from "./media";
-import { PageHeader } from "./page-header";
-import { artists, collections, moods, songs } from "@/lib/data";
-import { EmptyState, IconButton, SectionHeader } from "./ui";
+import { ArrowUpRight, LoaderCircle, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { SongRow } from "./media";
+import { EmptyMusic, MusicLoading, MusicNotice, TrackCardGrid } from "./music-ui";
 import { usePlayer } from "./player-provider";
+import type { MusicSearchResponse, Song } from "@/lib/data";
+
+const suggestions = ["Arijit Singh", "The Weeknd", "AP Dhillon", "Lo-fi", "Electronic", "Adele", "Punjabi", "Indie"];
+type Filter = "all" | "full" | "preview";
 
 export function SearchPage() {
-  const { allSongs, playlists, playSong } = usePlayer();
+  const { allSongs, homeSections, catalogLoading, playTrack } = usePlayer();
   const [query, setQuery] = useState("");
-  const [recent, setRecent] = useState(["The Weeknd", "Late night", "Royalty"]);
-  const normalized = query.trim().toLowerCase();
-  const results = useMemo(() => {
-    if (!normalized) return { songs: [], collections: [], artists: [], playlists: [] };
-    return {
-      songs: allSongs.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(normalized)),
-      collections: collections.filter((collection) => `${collection.title} ${collection.subtitle}`.toLowerCase().includes(normalized)),
-      artists: artists.filter((artist) => `${artist.name} ${artist.genre}`.toLowerCase().includes(normalized)),
-      playlists: playlists.filter((playlist) => playlist.name.toLowerCase().includes(normalized)),
-    };
-  }, [allSongs, normalized, playlists]);
-  const resultCount = results.songs.length + results.collections.length + results.artists.length + results.playlists.length;
+  const [filter, setFilter] = useState<Filter>("all");
+  const [result, setResult] = useState<MusicSearchResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const normalized = query.trim();
 
-  return <main className="page-content search-page">
-    <PageHeader title="Search" />
-    <div className="search-field-wrap"><Search size={20} /><input autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Songs, artists, albums, or moods" aria-label="Search music" />{query && <IconButton label="Clear search" onClick={() => setQuery("")}><X size={17} /></IconButton>}<kbd>⌘ K</kbd></div>
-    <AnimatePresence mode="wait">
-      {normalized ? <motion.div className="search-results" key="results" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-        <div className="results-summary"><span>{resultCount} results for</span><h2>“{query}”</h2></div>
-        {resultCount === 0 ? <EmptyState icon={<Search size={28} />} title="No matches yet" body="Try a song title, artist, album, or something a little less specific." action={<button className="secondary-button" onClick={() => setQuery("")}>Explore moods</button>} /> : <>
-          {results.songs.length > 0 && <section><SectionHeader title="Songs" /><div className="search-song-results">{results.songs.map((song) => <SongRow key={song.id} song={song} showAlbum queueIds={results.songs.map((item) => item.id)} />)}</div></section>}
-          {results.collections.length > 0 && <section><SectionHeader title="Albums & playlists" /><div className="media-grid">{results.collections.map((collection) => <CollectionCard key={collection.id} collection={collection} />)}</div></section>}
-          {results.artists.length > 0 && <section><SectionHeader title="Artists" /><div className="artist-grid">{results.artists.map((artist) => <ArtistCard key={artist.id} artistId={artist.id} />)}</div></section>}
-          {results.playlists.length > 0 && <section><SectionHeader title="Your playlists" /><div className="playlist-picker-list">{results.playlists.map((playlist) => <button key={playlist.id} disabled={!playlist.songIds.length} onClick={() => playSong(playlist.songIds[0], playlist.songIds)}><span><strong>{playlist.name}</strong><small>{playlist.songIds.length} songs</small></span><ArrowUpRight size={18} /></button>)}</div></section>}
-        </>}
-      </motion.div> : <motion.div key="browse" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-        <div className="recent-searches"><div className="recent-label"><Clock3 size={15} />Suggested</div><div>{recent.map((item) => <button key={item} onClick={() => setQuery(item)}>{item}<ArrowUpRight size={13} /></button>)}<button className="clear-recent" onClick={() => setRecent([])}>Clear</button></div></div>
-        <section className="browse-section"><SectionHeader title="Find your frequency" eyebrow="BROWSE BY MOOD" /><div className="mood-grid">{moods.map((mood, index) => <motion.button key={mood.name} className="mood-card" style={{ "--mood-color": mood.color } as React.CSSProperties} onClick={() => setQuery(mood.name === "Late night" ? "night" : mood.name === "Energy" ? "royalty" : mood.name === "Feel good" ? "golden" : mood.name === "Dreamy" ? "soft" : mood.name === "Focus" ? "gravity" : "bloom")} whileTap={{ scale: .97 }} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .05 }}><div><span>{mood.detail}</span><h3>{mood.name}</h3><ArrowUpRight size={19} /></div><Artwork variant={mood.cover} title="" rounded /></motion.button>)}</div></section>
-        <section className="browse-section"><SectionHeader title="Local catalog" eyebrow="BUILT-IN ORIGINAL PREVIEWS" /><div className="trending-list">{songs.slice(0, 6).map((song, index) => <SongRow key={song.id} song={song} index={index} queueIds={songs.slice(0, 6).map((item) => item.id)} showAlbum />)}</div></section>
-        <section className="search-discovery-card"><Sparkles size={25} /><div><span className="eyebrow">DAILY DISCOVERY</span><h2>Your next favorite is probably in here.</h2><p>Explore original local previews and your own imported media. No recommendation service is contacted.</p></div><button className="primary-button" onClick={() => setQuery("Mochy")}>Explore picks</button></section>
-      </motion.div>}
-    </AnimatePresence>
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); inputRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  useEffect(() => {
+    if (!normalized) {
+      const reset = window.setTimeout(() => { setResult(null); setError(""); setLoading(false); }, 0);
+      return () => window.clearTimeout(reset);
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true); setError("");
+      try {
+        const response = await fetch(`/api/music/search?q=${encodeURIComponent(normalized)}`, { signal: controller.signal, cache: "no-store" });
+        const payload = await response.json() as MusicSearchResponse & { error?: { message?: string } };
+        if (!response.ok) throw new Error(payload.error?.message ?? `Search failed (${response.status})`);
+        setResult(payload);
+      } catch (reason) {
+        if (reason instanceof Error && reason.name === "AbortError") return;
+        setError(reason instanceof Error ? reason.message : "Search is unavailable");
+      } finally { if (!controller.signal.aborted) setLoading(false); }
+    }, 350);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [normalized, attempt]);
+
+  const localMatches = useMemo(() => {
+    if (!normalized) return [];
+    const needle = normalized.toLowerCase();
+    return allSongs.filter((song) => song.mediaKind === "local" && `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(needle));
+  }, [allSongs, normalized]);
+  const songs = useMemo(() => {
+    const merged = new Map<string, Song>();
+    [...localMatches, ...(result?.songs ?? [])].forEach((song) => { if (!merged.has(song.id)) merged.set(song.id, song); });
+    return [...merged.values()].filter((song) => filter === "all" || (filter === "full" ? song.playbackType !== "preview" : song.playbackType === "preview"));
+  }, [filter, localMatches, result]);
+  const warnings = result?.warnings ?? [];
+  const browse = homeSections[0]?.songs.slice(0, 10) ?? [];
+
+  return <main className="studio-page search-studio">
+    <header className="search-studio-header"><span className="studio-kicker">REAL CATALOGS. REAL PLAY BUTTONS.</span><h1>Find your next song.</h1><p>Search Audius for full-length independent tracks and Apple for familiar artists with 30-second previews.</p></header>
+    <div className="studio-search-field"><Search size={23} /><input ref={inputRef} autoFocus autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try “Arijit Singh”, “Blinding Lights”, or “lo-fi”" aria-label="Search music" />{loading && <LoaderCircle size={19} className="spin" />}{query && !loading && <button aria-label="Clear search" onClick={() => setQuery("")}><X size={19} /></button>}<kbd>⌘ K</kbd></div>
+    <div className="search-suggestions" aria-label="Suggested searches">{suggestions.map((suggestion) => <button key={suggestion} onClick={() => setQuery(suggestion)}>{suggestion}<ArrowUpRight size={13} /></button>)}</div>
+
+    {normalized ? <section className="search-results-studio" data-testid="search-results">
+      <div className="results-toolbar"><div><span className="studio-kicker">SEARCH RESULTS</span><h2>“{normalized}”</h2><p>{loading ? "Searching both catalogs…" : `${songs.length} playable result${songs.length === 1 ? "" : "s"}`}</p></div><div className="result-filters" role="group" aria-label="Filter playback type">{(["all", "full", "preview"] as const).map((item) => <button key={item} className={filter === item ? "is-active" : ""} onClick={() => setFilter(item)}>{item === "all" ? "All" : item === "full" ? "Full tracks" : "30s previews"}</button>)}</div></div>
+      {error && <MusicNotice retry={() => setAttempt((value) => value + 1)}>{error}</MusicNotice>}
+      {warnings.map((warning) => <MusicNotice key={warning}>{warning} Results from the other provider are still shown.</MusicNotice>)}
+      {loading && !result ? <MusicLoading label="Searching Audius and Apple…" /> : songs.length ? <div className="studio-track-list search-result-list">{songs.map((song, index) => <SongRow key={song.id} song={song} index={index} queueIds={songs.map((item) => item.id)} showAlbum />)}</div> : !loading && !error ? <EmptyMusic title="No playable matches" body="Try an artist name, a simpler song title, or switch the playback filter. We never replace an empty result with an unrelated demo." action={<button className="studio-primary" onClick={() => { setFilter("all"); setQuery("Electronic"); }}>Browse electronic full tracks</button>} /> : null}
+      {songs.length > 0 && <div className="search-play-all"><button className="studio-primary" onClick={() => playTrack(songs[0], songs)}>Play all {songs.length} results</button><span>Full tracks play first when available.</span></div>}
+    </section> : <>
+      <section className="search-onboarding-grid"><button onClick={() => setQuery("Electronic")}><span>FULL TRACKS</span><h3>Independent & electronic</h3><p>Complete songs streamed from Audius.</p><ArrowUpRight /></button><button onClick={() => setQuery("The Weeknd")}><span>FAMILIAR ARTISTS</span><h3>Mainstream discovery</h3><p>Official Apple previews, clearly labelled.</p><ArrowUpRight /></button><button onClick={() => setQuery("Arijit Singh")}><span>INDIAN VOICES</span><h3>Bollywood & beyond</h3><p>Search artists you actually know.</p><ArrowUpRight /></button></section>
+      <section className="music-section"><div className="music-section-heading"><div><span>START LISTENING NOW</span><h2>Trending full tracks</h2><p>No account needed. Press any cover to play.</p></div></div>{catalogLoading && !browse.length ? <MusicLoading /> : <TrackCardGrid songs={browse} ranked />}</section>
+    </>}
   </main>;
 }

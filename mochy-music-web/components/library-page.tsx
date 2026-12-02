@@ -1,76 +1,65 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownToLine, ArrowRight, Cloud, CloudOff, Grid2X2, Heart, Library as LibraryIcon, List, Music2, Plus, Search, SlidersHorizontal, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Artwork } from "./artwork";
+import Link from "next/link";
+import { Clock3, Heart, ListMusic, Music2, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { SongRow } from "./media";
-import { PageHeader } from "./page-header";
+import { EmptyMusic, MusicNotice } from "./music-ui";
 import { usePlayer } from "./player-provider";
-import { collections, moods, songs } from "@/lib/data";
-import { EmptyState, IconButton, SectionHeader } from "./ui";
-import { ImportDialog, PlaylistShelf } from "./media-manager";
+import type { Song } from "@/lib/data";
 
-const tabs = ["All", "Local", "History", "Genres", "Imported", "Playlists"] as const;
+const tabs = ["liked", "history", "imports", "playlists"] as const;
+type Tab = typeof tabs[number];
 
 export function LibraryPage() {
-  const [tab, setTab] = useState<(typeof tabs)[number]>("All");
+  const { allSongs, liked, history, playlists, importMedia, removeImportedSong, createPlaylist, deletePlaylist, playTrack, refreshLibrary, toast, backendError } = usePlayer();
+  const [tab, setTab] = useState<Tab>("liked");
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"list" | "grid">("list");
-  const [sort, setSort] = useState("Recently played");
-  const [likedOnly, setLikedOnly] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const { liked, toast, allSongs, history, backendReady, backendError, playSong, refreshLibrary } = usePlayer();
-  const importedSongs = allSongs.filter((song) => song.mediaKind === "local");
-  const visibleSongs = useMemo(() => {
-    let list = likedOnly ? allSongs.filter((song) => liked.has(song.id)) : allSongs;
-    if (tab === "Imported") list = importedSongs;
-    if (tab === "Local") list = songs;
-    if (tab === "History") {
-      const seen = new Set<string>();
-      list = history.map((entry) => allSongs.find((song) => song.id === entry.songId)).filter((song) => {
-        if (!song || seen.has(song.id)) return false;
-        seen.add(song.id); return true;
-      }).filter((song): song is NonNullable<typeof song> => Boolean(song));
-    }
-    if (query) list = list.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(query.toLowerCase()));
-    if (sort === "Title") list = [...list].sort((a, b) => a.title.localeCompare(b.title));
-    if (sort === "Artist") list = [...list].sort((a, b) => a.artist.localeCompare(b.artist));
-    if (sort === "Recently played" && tab !== "History") {
-      const rank = new Map(history.map((entry, index) => [entry.songId, index]));
-      list = [...list].sort((a, b) => (rank.get(a.id) ?? 1000) - (rank.get(b.id) ?? 1000));
-    }
-    return list;
-  }, [allSongs, history, importedSongs, liked, likedOnly, query, sort, tab]);
-  const likedSongs = allSongs.filter((song) => liked.has(song.id));
+  const [importing, setImporting] = useState(false);
+  const [playlistName, setPlaylistName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const imports = useMemo(() => allSongs.filter((song) => song.mediaKind === "local"), [allSongs]);
+  const likedSongs = useMemo(() => allSongs.filter((song) => liked.has(song.id)), [allSongs, liked]);
+  const historySongs = useMemo(() => {
+    const unique = new Map<string, Song>();
+    history.forEach((entry) => { const song = allSongs.find((item) => item.id === entry.songId); if (song && !unique.has(song.id)) unique.set(song.id, song); });
+    return [...unique.values()];
+  }, [allSongs, history]);
+  const visible = (tab === "liked" ? likedSongs : tab === "history" ? historySongs : tab === "imports" ? imports : []).filter((song) => !query || `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(query.toLowerCase()));
 
-  const selectTab = (value: (typeof tabs)[number]) => { setTab(value); setQuery(""); setLikedOnly(false); };
+  const upload = async (file?: File) => {
+    if (!file) return;
+    setImporting(true);
+    try { await importMedia(file); setTab("imports"); }
+    catch (error) { toast(error instanceof Error ? error.message : "Import failed"); }
+    finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
+  };
+  const addPlaylist = async () => {
+    if (!playlistName.trim()) return;
+    setCreating(true);
+    try { await createPlaylist(playlistName); setPlaylistName(""); }
+    catch (error) { toast(error instanceof Error ? error.message : "Could not create playlist"); }
+    finally { setCreating(false); }
+  };
+  const clearHistory = async () => {
+    if (!window.confirm("Clear this listening history?")) return;
+    const response = await fetch("/api/history", { method: "DELETE" });
+    if (!response.ok) { toast("Could not clear history"); return; }
+    await refreshLibrary(); toast("Listening history cleared");
+  };
 
-  return <main className="page-content library-page">
-    <PageHeader title="Library"><span className={`backend-status ${backendReady ? "is-ready" : ""}`} title={backendError ?? "This server's SQLite library is available"}>{backendReady ? <Cloud size={16} /> : <CloudOff size={16} />}{backendReady ? "Saved locally" : "Local save unavailable"}</span><IconButton label="Library display options" onClick={() => toast("Use the view and sort controls below")}><SlidersHorizontal size={19} /></IconButton></PageHeader>
-    <div className="library-search"><Search size={18} /><input placeholder="Search your library" aria-label="Search your library" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <IconButton label="Clear library search" onClick={() => setQuery("")}><X size={16} /></IconButton>}</div>
-    <div className="chip-row" role="tablist" aria-label="Library sections">{tabs.map((item) => <button key={item} role="tab" aria-selected={tab === item} className={tab === item ? "is-active" : ""} onClick={() => selectTab(item)}>{item}</button>)}</div>
+  return <main className="studio-page library-studio">
+    <header className="library-studio-header"><div><span className="studio-kicker">YOUR COLLECTION</span><h1>Your library.</h1><p>Liked music, measured listening, playlists, and full-length files you import.</p></div><button className="studio-primary" disabled={importing} onClick={() => fileRef.current?.click()}><Upload size={18} />{importing ? "Importing…" : "Import music"}</button><input ref={fileRef} hidden type="file" accept="audio/*,video/*" onChange={(event) => void upload(event.target.files?.[0])} /></header>
+    {backendError && <MusicNotice>{backendError}. Catalog playback remains available; server persistence may be temporary on Vercel.</MusicNotice>}
+    <div className="library-metrics"><button onClick={() => setTab("liked")}><Heart /><span><strong>{likedSongs.length}</strong><small>Liked songs</small></span></button><button onClick={() => setTab("history")}><Clock3 /><span><strong>{history.length}</strong><small>Listening sessions</small></span></button><button onClick={() => setTab("imports")}><Music2 /><span><strong>{imports.length}</strong><small>Your files</small></span></button><button onClick={() => setTab("playlists")}><ListMusic /><span><strong>{playlists.length}</strong><small>Playlists</small></span></button></div>
+    <div className="library-toolbar"><div className="library-tabs" role="tablist" aria-label="Library sections">{tabs.map((item) => <button role="tab" aria-selected={tab === item} className={tab === item ? "is-active" : ""} key={item} onClick={() => setTab(item)}>{item[0].toUpperCase() + item.slice(1)}</button>)}</div>{tab !== "playlists" && <label className="library-filter"><Search size={16} /><input aria-label="Filter library" placeholder="Filter this shelf" value={query} onChange={(event) => setQuery(event.target.value)} />{query && <button aria-label="Clear library filter" onClick={() => setQuery("")}><X size={14} /></button>}</label>}</div>
 
-    <AnimatePresence mode="wait"><motion.div key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .25 }}>
-      {tab === "Genres" ? <section className="library-tab-content"><SectionHeader title="Your genres" eyebrow="A LIBRARY WITH A PULSE" /><div className="genre-library-grid">{moods.map((mood) => <button key={mood.name} onClick={() => { selectTab("All"); setQuery(mood.name === "Energy" ? "Royalty" : mood.name === "Dreamy" ? "Soft" : mood.name === "Feel good" ? "Golden" : mood.name === "Late night" ? "Night" : ""); }} style={{ "--mood-color": mood.color } as React.CSSProperties}><Artwork variant={mood.cover} title="" rounded /><span><strong>{mood.name}</strong><small>{mood.detail}</small></span><ArrowRight size={18} /></button>)}</div></section> : tab === "Playlists" ? <PlaylistShelf expanded /> : <>
-        {tab === "All" && !query && !likedOnly && <>
-          <section className="pinned-section"><SectionHeader title="Pinned" href="/collection/late-night" /><div className="pinned-grid">
-            <button className="pinned-liked" onClick={() => setLikedOnly(true)}><span><Heart size={24} fill="currentColor" /></span><strong>Liked Songs</strong><small>{likedSongs.length} songs</small></button>
-            {collections.slice(3, 8).map((collection) => <button key={collection.id} onClick={() => playSong(collection.songIds[0], collection.songIds)}><Artwork variant={collection.cover} title="" rounded /><strong>{collection.title}</strong><small>{collection.type}</small></button>)}
-          </div></section>
-          <PlaylistShelf />
-        </>}
-        {(tab === "All" || tab === "Imported") && <ImportCard onImport={() => setImportOpen(true)} />}
-        <section className="library-songs">
-          <div className="library-list-header"><div><span className="eyebrow">{tab === "History" ? "YOUR RECENT PLAYS" : tab === "Local" ? "ORIGINAL MEDIA ON THIS SERVER" : tab === "Imported" ? "YOUR UPLOADED FILES" : "IN YOUR LIBRARY"}</span><h2>{likedOnly ? "Liked songs" : query ? `Results for “${query}”` : tab === "All" ? "Your songs" : tab === "Local" ? "Demo soundscapes" : tab}</h2></div><div className="list-controls">{tab === "History" && history.length > 0 && <button className="text-button" onClick={() => { if (window.confirm("Clear all listening history? This also resets Stats and Recap.")) void fetch("/api/history", { method: "DELETE" }).then((response) => { if (!response.ok) throw new Error("Could not clear history"); return refreshLibrary(); }).then(() => toast("Listening history cleared")).catch((error) => toast(error instanceof Error ? error.message : "Could not clear history")); }}>Clear history</button>}<select aria-label="Sort songs" value={sort} onChange={(event) => setSort(event.target.value)}><option>Recently played</option><option>Title</option><option>Artist</option></select><IconButton label={view === "list" ? "Grid view" : "List view"} onClick={() => setView(view === "list" ? "grid" : "list")}>{view === "list" ? <Grid2X2 size={18} /> : <List size={19} />}</IconButton></div></div>
-          {visibleSongs.length === 0 ? <EmptyState icon={<Music2 size={28} />} title={tab === "History" ? "No plays recorded yet" : tab === "Imported" ? "Import your first track" : "Nothing found here"} body={query ? "Try another title, artist, or album." : tab === "History" ? "Play a song and its server-side history entry will appear here." : tab === "Imported" ? "Choose an audio file, or a video containing audio. It remains in this server's private storage." : "This shelf is ready for some music."} action={tab === "Imported" ? <button className="primary-button" onClick={() => setImportOpen(true)}><Plus size={17} />Import media</button> : undefined} /> : view === "list" ? <div>{visibleSongs.map((song) => <SongRow key={song.id} song={song} queueIds={visibleSongs.map((item) => item.id)} showAlbum />)}</div> : <div className="library-song-grid">{visibleSongs.map((song) => <button className="library-song-tile" key={song.id} onClick={() => playSong(song.id, visibleSongs.map((item) => item.id))}><Artwork variant={song.cover} title="" rounded /><strong>{song.title}</strong><small>{song.artist}</small></button>)}</div>}
-        </section>
-      </>}
-    </motion.div></AnimatePresence>
-    <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => selectTab("Imported")} />
+    {tab === "playlists" ? <section className="playlists-studio"><form onSubmit={(event) => { event.preventDefault(); void addPlaylist(); }}><div><span className="studio-kicker">MAKE A COLLECTION</span><h2>New playlist</h2></div><input aria-label="Playlist name" placeholder="Late-night drive" maxLength={80} value={playlistName} onChange={(event) => setPlaylistName(event.target.value)} /><button className="studio-primary" disabled={creating || !playlistName.trim()}><Plus size={17} />Create</button></form>{playlists.length ? <div className="playlist-cards">{playlists.map((playlist) => {
+      const tracks = playlist.songIds.map((id) => allSongs.find((song) => song.id === id)).filter((song): song is Song => Boolean(song));
+      return <article key={playlist.id}><span className="playlist-icon"><ListMusic size={28} /></span><div><h3>{playlist.name}</h3><p>{tracks.length} playable track{tracks.length === 1 ? "" : "s"}</p></div><button className="studio-secondary" disabled={!tracks.length} onClick={() => playTrack(tracks[0], tracks)}>Play</button><button className="playlist-delete" aria-label={`Delete ${playlist.name}`} onClick={() => void deletePlaylist(playlist.id)}><Trash2 size={17} /></button></article>;
+    })}</div> : <EmptyMusic title="No playlists yet" body="Create a playlist above. Add tracks from any song’s options menu; catalog metadata is cached in this browser for playback." />}</section> : <section className="library-shelf"><div className="music-section-heading"><div><span>{tab === "liked" ? "SAVED BY YOU" : tab === "history" ? "MEASURED LISTENING" : "FULL-LENGTH LOCAL FILES"}</span><h2>{tab === "liked" ? "Liked songs" : tab === "history" ? "Listening history" : "Imported music"}</h2><p>{visible.length} track{visible.length === 1 ? "" : "s"} in this view</p></div>{tab === "history" && history.length > 0 && <button className="studio-secondary" onClick={() => void clearHistory()}><Trash2 size={15} />Clear history</button>}</div>
+      {visible.length ? <div className="studio-track-list">{visible.map((song, index) => <div className="library-song-wrap" key={song.id}><SongRow song={song} index={index} queueIds={visible.map((item) => item.id)} showAlbum />{tab === "imports" && <button className="remove-import" aria-label={`Remove ${song.title}`} onClick={() => void removeImportedSong(song.id)}><Trash2 size={16} /></button>}</div>)}</div> : <EmptyMusic title={query ? "No matches in this shelf" : tab === "liked" ? "Nothing liked yet" : tab === "history" ? "No listening yet" : "Import your first full song"} body={query ? "Clear the filter or try another keyword." : tab === "liked" ? "Use the heart beside any real catalog track. Your likes will appear here." : tab === "history" ? "Play music from Home or Search. Actual listening time is recorded here." : "Choose an audio file—or a video with audio—to play your own full-length music."} action={tab === "imports" && !query ? <button className="studio-primary" onClick={() => fileRef.current?.click()}><Upload size={17} />Choose a file</button> : tab !== "imports" && !query ? <Link className="studio-primary" href="/search">Find music</Link> : undefined} />}
+    </section>}
   </main>;
-}
-
-function ImportCard({ onImport }: { onImport: () => void }) {
-  return <section className="import-card"><div className="import-icons"><span><Music2 size={22} /></span><span><ArrowDownToLine size={22} /></span><span><LibraryIcon size={22} /></span></div><div><h3>Your music, on this server.</h3><p>Import audio or video with an audio track. Real files, persistent library, no external account.</p></div><button onClick={onImport}><Plus size={18} />Import media</button></section>;
 }

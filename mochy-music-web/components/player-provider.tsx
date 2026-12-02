@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { MotionConfig } from "motion/react";
-import { getVideoUrl, songs, type Song } from "@/lib/data";
+import { getVideoUrl, songs, type CatalogResponse, type CatalogSection, type Song } from "@/lib/data";
 import { defaultPreferences, preferencesSchema, type HistoryEntry, type LibraryState, type Playlist, type Preferences } from "@/lib/contracts";
 import { AudioEngine } from "@/lib/client/audio-engine";
 
@@ -26,6 +26,11 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
 type PlayerContextValue = {
   currentSong: Song;
   allSongs: Song[];
+  homeSections: CatalogSection[];
+  catalogLoading: boolean;
+  catalogError: string | null;
+  refreshCatalog: () => Promise<void>;
+  playTrack: (song: Song, queue?: Song[]) => void;
   queue: string[];
   isPlaying: boolean;
   buffering: boolean;
@@ -111,6 +116,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
   const [queue, setQueue] = useState<string[]>(songs.map((song) => song.id));
   const [importedSongs, setImportedSongs] = useState<Song[]>([]);
+  const [catalogSongs, setCatalogSongs] = useState<Song[]>([]);
+  const [homeSections, setHomeSections] = useState<CatalogSection[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [isPlaying, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>("idle");
@@ -141,6 +150,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const crossfadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
+  const catalogRef = useRef<Song[]>([]);
   const pendingPlayRef = useRef(false);
   const pendingSeekRef = useRef(0);
   const recordedTrackRef = useRef("");
@@ -170,7 +180,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     engineRef.current?.resetDeck(activeDeckRef.current);
   }, [getDeckAudio]);
 
-  const allSongs = useMemo(() => [...importedSongs, ...songs], [importedSongs]);
+  const registerTracks = useCallback((tracks: Song[]) => {
+    const merged = new Map(catalogRef.current.map((song) => [song.id, song]));
+    tracks.forEach((song) => merged.set(song.id, song));
+    catalogRef.current = [...merged.values()].slice(-250);
+    setCatalogSongs(catalogRef.current);
+    try { window.localStorage.setItem("mochy-music-catalog", JSON.stringify(catalogRef.current.slice(-100))); } catch { /* Catalog caching is optional. */ }
+  }, []);
+
+  const allSongs = useMemo(() => {
+    const merged = new Map<string, Song>();
+    [...importedSongs, ...catalogSongs, ...songs].forEach((song) => { if (!merged.has(song.id)) merged.set(song.id, song); });
+    return [...merged.values()];
+  }, [catalogSongs, importedSongs]);
   const findSong = useCallback((id: string) => allSongs.find((song) => song.id === id) ?? songs[0], [allSongs]);
   const baseSong = findSong(currentId);
   const currentSong = useMemo(() => ({ ...baseSong, duration: mediaDuration > 0 ? mediaDuration : baseSong.duration }), [baseSong, mediaDuration]);
@@ -216,8 +238,36 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setPlaylists(state.playlists);
   }, []);
 
+  const refreshCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const catalog = await requestJson<CatalogResponse>("/api/music/home");
+      setHomeSections(catalog.sections);
+      registerTracks(catalog.sections.flatMap((section) => section.songs));
+      if (catalog.warnings.length) setCatalogError(catalog.warnings.join(" "));
+      const first = catalog.sections.find((section) => section.id === "trending")?.songs[0] ?? catalog.sections[0]?.songs[0];
+      if (first && currentIdRef.current === "royalty" && !pendingPlayRef.current && !(getAudio()?.currentTime)) {
+        currentIdRef.current = first.id;
+        setCurrentId(first.id);
+        setQueue(catalog.sections[0].songs.map((song) => song.id));
+      }
+    } catch (error) {
+      setCatalogError(error instanceof Error ? error.message : "The music catalog is unavailable");
+    } finally { setCatalogLoading(false); }
+  }, [getAudio, registerTracks]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refreshCatalog(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshCatalog]);
+
   useEffect(() => {
     let cancelled = false;
+    try {
+      const cached = JSON.parse(window.localStorage.getItem("mochy-music-catalog") ?? "[]") as Song[];
+      if (Array.isArray(cached)) registerTracks(cached.filter((song) => song && typeof song.id === "string" && typeof song.audioUrl === "string"));
+    } catch { /* Ignore malformed catalog cache. */ }
     const restore = window.setTimeout(() => {
       const local = window.localStorage.getItem("mochy-web-settings");
       if (local) {
@@ -237,7 +287,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setPreferences(state.preferences);
         preferencesRef.current = state.preferences;
       }
-      const available = new Set([...songs.map((song) => song.id), ...state.importedSongs.map((song) => song.id)]);
+      const available = new Set([...songs.map((song) => song.id), ...state.importedSongs.map((song) => song.id), ...catalogRef.current.map((song) => song.id)]);
       const restoredQueue = state.playback.queue.filter((id) => available.has(id));
       if (restoredQueue.length) setQueue(restoredQueue);
       if (state.playback.currentSongId && available.has(state.playback.currentSongId)) setCurrentId(state.playback.currentSongId);
@@ -251,7 +301,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setBackendError(error instanceof Error ? error.message : "Persistent library is unavailable");
     }).finally(() => { if (!cancelled) setReady(true); });
     return () => { cancelled = true; window.clearTimeout(restore); };
-  }, [applyLibraryState]);
+  }, [applyLibraryState, registerTracks]);
 
   useEffect(() => {
     const flushPreferences = () => {
@@ -454,6 +504,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     selectTrack(id, true, queueIds);
   }, [selectTrack, togglePlay]);
 
+  const playTrack = useCallback((song: Song, trackQueue: Song[] = [song]) => {
+    const tracks = trackQueue.length ? trackQueue : [song];
+    registerTracks(tracks);
+    playSong(song.id, tracks.map((track) => track.id));
+  }, [playSong, registerTracks]);
+
   const toggleLike = useCallback((id = currentIdRef.current) => {
     const favorite = !liked.has(id);
     setLiked((old) => { const nextLiked = new Set(old); if (favorite) nextLiked.add(id); else nextLiked.delete(id); return nextLiked; });
@@ -569,7 +625,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: currentSong.title, artist: currentSong.artist, album: currentSong.album });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: currentSong.title, artist: currentSong.artist, album: currentSong.album, artwork: currentSong.artworkUrl ? [{ src: currentSong.artworkUrl, sizes: "600x600" }] : undefined });
     navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
     const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
       ["play", () => { pendingPlayRef.current = true; void startPlayback(); }],
@@ -740,7 +796,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<PlayerContextValue>(() => ({
-    currentSong, allSongs, queue, isPlaying, buffering, playbackStatus, mediaError, progress, volume, previousVolume,
+    currentSong, allSongs, homeSections, catalogLoading, catalogError, refreshCatalog, playTrack, queue, isPlaying, buffering, playbackStatus, mediaError, progress, volume, previousVolume,
     liked, history, playlists, shuffle: preferences.shuffle, repeat: preferences.repeat, expanded, playerPage,
     playerStyle: preferences.playerStyle, coverStyle: preferences.coverStyle, backgroundStyle: preferences.backgroundStyle,
     studioOpen, editorOpen, menuSong: menuSongId ? findSong(menuSongId) : null, toasts, motionEnabled: preferences.motion,
@@ -778,7 +834,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setVideoQuality: (quality) => updatePreferences({ videoQuality: quality }),
     setVideoFit: (fit) => updatePreferences({ videoFit: fit }),
     requestPictureInPicture, refreshLibrary, importMedia, removeImportedSong, createPlaylist, updatePlaylist, deletePlaylist,
-  }), [allSongs, backendError, backendReady, buffering, createPlaylist, currentSong, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
+  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
 
   return <PlayerContext.Provider value={value}>
     <MotionConfig reducedMotion={preferences.motion ? "user" : "always"}>

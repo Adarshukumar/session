@@ -1,0 +1,189 @@
+import type { CatalogResponse, CatalogSection, MusicSearchResponse, Song } from "@/lib/data";
+
+const AUDIUS = "https://api.audius.co/v1";
+const ITUNES = "https://itunes.apple.com";
+const APP_NAME = "MochyMusic";
+const accents = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#22c55e", "#eab308"];
+
+type AudiusTrack = {
+  id?: string;
+  title?: string;
+  duration?: number;
+  genre?: string;
+  play_count?: number;
+  permalink?: string;
+  is_streamable?: boolean;
+  is_unlisted?: boolean;
+  is_delete?: boolean;
+  artwork?: { "480x480"?: string; "1000x1000"?: string };
+  user?: { id?: string; name?: string };
+};
+
+type AppleTrack = {
+  trackId?: number;
+  trackName?: string;
+  artistName?: string;
+  artistId?: number;
+  collectionName?: string;
+  collectionId?: number;
+  artworkUrl100?: string;
+  previewUrl?: string;
+  trackViewUrl?: string;
+  trackTimeMillis?: number;
+  primaryGenreName?: string;
+  releaseDate?: string;
+  isStreamable?: boolean;
+};
+
+function clean(value: unknown, fallback: string, maximum = 180) {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, maximum) : fallback;
+}
+
+function accentFor(id: string) {
+  const hash = [...id].reduce((total, character) => ((total * 31) + character.charCodeAt(0)) >>> 0, 7);
+  return accents[hash % accents.length];
+}
+
+export function normalizeAudius(track: AudiusTrack): Song | null {
+  if (!track.id || !track.title || !track.user?.name || !track.is_streamable || track.is_unlisted || track.is_delete || !track.duration) return null;
+  const id = `audius-${track.id}`;
+  return {
+    id,
+    title: clean(track.title, "Untitled track"),
+    artist: clean(track.user.name, "Independent artist"),
+    artistId: `audius-artist-${track.user.id ?? "unknown"}`,
+    album: clean(track.genre, "Audius release", 100),
+    collectionId: "audius",
+    duration: Math.max(1, Math.round(track.duration)),
+    cover: "verity",
+    accent: accentFor(id),
+    audioUrl: `/api/music/stream/audius/${encodeURIComponent(track.id)}`,
+    mediaKind: "audius",
+    mimeType: "audio/mpeg",
+    artworkUrl: track.artwork?.["1000x1000"] ?? track.artwork?.["480x480"],
+    playbackType: "full",
+    sourceLabel: "Audius · Full track",
+    externalUrl: track.permalink ? `https://audius.co${track.permalink}` : "https://audius.co",
+    genre: track.genre,
+    playCount: track.play_count,
+  };
+}
+
+export function normalizeApple(track: AppleTrack): Song | null {
+  if (!track.trackId || !track.trackName || !track.artistName || !track.previewUrl || track.isStreamable === false) return null;
+  const id = `apple-${track.trackId}`;
+  let artworkUrl = track.artworkUrl100?.replace("http://", "https://");
+  if (artworkUrl) artworkUrl = artworkUrl.replace(/\/100x100bb\.(jpg|png)/, "/600x600bb.$1");
+  return {
+    id,
+    title: clean(track.trackName, "Untitled track"),
+    artist: clean(track.artistName, "Unknown artist"),
+    artistId: `apple-artist-${track.artistId ?? "unknown"}`,
+    album: clean(track.collectionName, "Apple Music release", 160),
+    collectionId: `apple-collection-${track.collectionId ?? track.trackId}`,
+    duration: 30,
+    originalDuration: track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : undefined,
+    cover: "verity",
+    accent: accentFor(id),
+    audioUrl: `/api/music/stream/apple/${track.trackId}`,
+    mediaKind: "apple",
+    mimeType: "audio/mp4",
+    artworkUrl,
+    playbackType: "preview",
+    sourceLabel: "Apple · 30-second preview",
+    externalUrl: track.trackViewUrl?.replace("http://", "https://") ?? "https://music.apple.com",
+    genre: track.primaryGenreName,
+  };
+}
+
+async function providerJson<T>(url: string, revalidate: number): Promise<T> {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "MochyMusic/2.0" },
+    next: { revalidate },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`Provider returned ${response.status}`);
+  return await response.json() as T;
+}
+
+async function audiusTracks(path: string, revalidate = 300) {
+  const separator = path.includes("?") ? "&" : "?";
+  const payload = await providerJson<{ data?: AudiusTrack[] }>(`${AUDIUS}${path}${separator}app_name=${APP_NAME}`, revalidate);
+  return (payload.data ?? []).map(normalizeAudius).filter((song): song is Song => Boolean(song));
+}
+
+async function appleTracks(query: string, limit: number, revalidate = 900) {
+  const parameters = new URLSearchParams({ term: query, media: "music", entity: "song", country: "IN", limit: String(limit), explicit: "yes" });
+  const payload = await providerJson<{ results?: AppleTrack[] }>(`${ITUNES}/search?${parameters}`, revalidate);
+  return (payload.results ?? []).map(normalizeApple).filter((song): song is Song => Boolean(song));
+}
+
+export function fallbackSection(): CatalogSection {
+  const songs: Song[] = Array.from({ length: 4 }, (_, index) => ({
+    id: `mochy-ambient-${index + 1}`,
+    title: ["Solaris", "Nightcall", "Velvet Static", "Golden Hour"][index],
+    artist: "Mochy Sound Lab",
+    artistId: "mochy-sound-lab",
+    album: "Original offline soundscapes",
+    collectionId: "mochy-offline",
+    duration: 48,
+    cover: (["solaris", "nightcall", "velvet", "golden"] as const)[index],
+    accent: accents[index],
+    audioUrl: `/api/media/ambient-${index + 1}.mp3`,
+    videoUrl: `/api/media/visual-${index + 1}-720.webm`,
+    mediaKind: "demo",
+    playbackType: "full",
+    sourceLabel: "Mochy · Original offline soundscape",
+  }));
+  return { id: "offline", title: "Offline soundscapes", subtitle: "Original Mochy audio · Available without a provider", songs };
+}
+
+export async function getHomeCatalog(): Promise<CatalogResponse> {
+  const requests = [
+    { id: "trending", title: "Trending now", subtitle: "Full-length independent music from Audius", run: () => audiusTracks("/tracks/trending?limit=12") },
+    { id: "full-discovery", title: "Full-track discovery", subtitle: "Open catalog · Electronic, hip-hop and more", run: () => audiusTracks(`/tracks/search?query=${encodeURIComponent("electronic")}&limit=10`, 900) },
+    { id: "indian-voices", title: "Indian voices", subtitle: "Arijit Singh and more · Apple 30-second previews", run: () => appleTracks("Arijit Singh", 10) },
+    { id: "global", title: "Global after dark", subtitle: "The Weeknd and more · Apple 30-second previews", run: () => appleTracks("The Weeknd", 10) },
+    { id: "punjabi", title: "Punjabi rotation", subtitle: "AP Dhillon and more · Apple 30-second previews", run: () => appleTracks("AP Dhillon", 10) },
+  ];
+  const settled = await Promise.allSettled(requests.map((request) => request.run()));
+  const sections: CatalogSection[] = [];
+  const warnings: string[] = [];
+  settled.forEach((result, index) => {
+    const request = requests[index];
+    if (result.status === "fulfilled" && result.value.length) sections.push({ id: request.id, title: request.title, subtitle: request.subtitle, songs: result.value });
+    else warnings.push(`${request.title} is temporarily unavailable${result.status === "rejected" ? ` (${result.reason instanceof Error ? result.reason.message : "provider error"})` : ""}.`);
+  });
+  if (!sections.length) sections.push(fallbackSection());
+  return { sections, warnings, generatedAt: new Date().toISOString() };
+}
+
+export async function searchMusic(query: string): Promise<MusicSearchResponse> {
+  const normalized = query.trim().slice(0, 120);
+  const [audius, apple] = await Promise.allSettled([
+    audiusTracks(`/tracks/search?query=${encodeURIComponent(normalized)}&limit=20`, 120),
+    appleTracks(normalized, 24, 120),
+  ]);
+  const warnings: string[] = [];
+  if (audius.status === "rejected") warnings.push(`Audius search unavailable: ${audius.reason instanceof Error ? audius.reason.message : "provider error"}`);
+  if (apple.status === "rejected") warnings.push(`Apple search unavailable: ${apple.reason instanceof Error ? apple.reason.message : "provider error"}`);
+  const songs: Song[] = [];
+  const seen = new Set<string>();
+  for (const song of [...(audius.status === "fulfilled" ? audius.value : []), ...(apple.status === "fulfilled" ? apple.value : [])]) {
+    const key = `${song.title} ${song.artist}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    songs.push(song);
+  }
+  return { query: normalized, songs, warnings };
+}
+
+export async function applePreviewUrl(trackId: string) {
+  if (!/^\d{1,20}$/.test(trackId)) throw new Error("Invalid Apple track ID");
+  const payload = await providerJson<{ results?: AppleTrack[] }>(`${ITUNES}/lookup?id=${trackId}&country=IN`, 300);
+  const track = payload.results?.find((item) => item.trackId === Number(trackId) && item.previewUrl);
+  if (!track?.previewUrl) throw new Error("Apple preview not found");
+  const url = new URL(track.previewUrl.replace("http://", "https://"));
+  if (url.protocol !== "https:" || !(url.hostname === "itunes.apple.com" || url.hostname.endsWith(".itunes.apple.com"))) throw new Error("Untrusted preview host");
+  return url;
+}

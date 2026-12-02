@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-02T10:00:11.103Z",
+  "base": "http://127.0.0.1:3000",
+  "passed": 14,
+  "failed": 0,
+  "results": [
+    {
+      "name": "state and security headers",
+      "status": "passed",
+      "durationMs": 94
+    },
+    {
+      "name": "full media and HEAD metadata",
+      "status": "passed",
+      "durationMs": 12
+    },
+    {
+      "name": "bounded range returns exact bytes",
+      "status": "passed",
+      "durationMs": 24
+    },
+    {
+      "name": "suffix and open-ended ranges",
+      "status": "passed",
+      "durationMs": 35
+    },
+    {
+      "name": "invalid ranges and filename allowlist",
+      "status": "passed",
+      "durationMs": 55
+    },
+    {
+      "name": "download content disposition",
+      "status": "passed",
+      "durationMs": 7
+    },
+    {
+      "name": "state validation rejects malformed data",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "name": "favorite round trip",
+      "status": "passed",
+      "durationMs": 31
+    },
+    {
+      "name": "history recording",
+      "status": "passed",
+      "durationMs": 12
+    },
+    {
+      "name": "playlist create, update, and delete",
+      "status": "passed",
+      "durationMs": 64
+    },
+    {
+      "name": "real MP3 import and uploaded range stream",
+      "status": "passed",
+      "durationMs": 32
+    },
+    {
+      "name": "invalid media rejected without a library row",
+      "status": "passed",
+      "durationMs": 23
+    },
+    {
+      "name": "import deletion removes stream",
+      "status": "passed",
+      "durationMs": 13
+    },
+    {
+      "name": "capability manifest distinguishes external services",
+      "status": "passed",
+      "durationMs": 7
+    }
+  ]
+}

@@ -27,6 +27,10 @@ export type Song = {
   cover: CoverVariant;
   accent: string;
   plays?: string;
+  audioUrl: string;
+  videoUrl?: string;
+  mediaKind: "demo" | "local";
+  mimeType?: string;
 };
 
 export type Collection = {
@@ -51,7 +55,7 @@ export type Artist = {
   bio: string;
 };
 
-export const songs: Song[] = [
+const songSeeds: Array<Omit<Song, "audioUrl" | "videoUrl" | "mediaKind">> = [
   { id: "blinding-lights", title: "Blinding Lights", artist: "The Weeknd", artistId: "the-weeknd", album: "After Hours", collectionId: "after-hours", duration: 200, cover: "after-hours", accent: "#c72d3c", plays: "4.8B" },
   { id: "starboy", title: "Starboy", artist: "The Weeknd · Daft Punk", artistId: "the-weeknd", album: "Starboy", collectionId: "starboy", duration: 230, cover: "starboy", accent: "#b8a67b", plays: "3.9B" },
   { id: "royalty", title: "Royalty", artist: "Egzod, Maestro Chives, Neoni", artistId: "egzod", album: "Royalty", collectionId: "royalty", duration: 223, cover: "royalty", accent: "#7e6ee8", plays: "982M" },
@@ -69,6 +73,21 @@ export const songs: Song[] = [
   { id: "echoes", title: "Echoes in Blue", artist: "Oren", artistId: "oren", album: "Blue Hour", collectionId: "blue-hour", duration: 248, cover: "echo", accent: "#4a9a9e", plays: "24M" },
   { id: "verity", title: "Verity", artist: "Mochy Selects", artistId: "mochy-selects", album: "Internet Forever", collectionId: "internet-forever", duration: 201, cover: "verity", accent: "#8295a3", plays: "7M" },
 ];
+
+// Every built-in entry resolves to a short, original local preview. Artist names are
+// catalog fixtures only; these are not the corresponding commercial recordings.
+export const songs: Song[] = songSeeds.map((song, index) => ({
+  ...song,
+  duration: 48,
+  audioUrl: `/api/media/ambient-${(index % 4) + 1}.mp3`,
+  videoUrl: `/api/media/visual-${(index % 4) + 1}-720.webm`,
+  mediaKind: "demo",
+}));
+
+export function getVideoUrl(song: Song, quality: 360 | 720 = 720) {
+  if (song.mediaKind === "local") return song.videoUrl;
+  return song.videoUrl?.replace(/-(?:360|720)\.webm$/, `-${quality}.webm`);
+}
 
 export const collections: Collection[] = [
   { id: "after-hours", title: "After Hours", subtitle: "The Weeknd", type: "Album", year: "2020", cover: "after-hours", accent: "#a51f31", description: "A nocturnal world of synth-pop, R&B, and neon-lit melancholy. A Mochy web demo collection with locally rendered artwork.", songIds: ["blinding-lights", "starboy", "nightcall", "midnight-city", "blue-hour"] },
@@ -108,16 +127,16 @@ export const moods = [
 
 export const lyrics = [
   { time: 0, text: "The city sleeps but we don't" },
-  { time: 12, text: "Silver static on the radio" },
-  { time: 27, text: "Every street is glowing" },
-  { time: 43, text: "And we've got nowhere else to go" },
-  { time: 61, text: "We could be royalty" },
-  { time: 79, text: "Running through the velvet dark" },
-  { time: 98, text: "We could be everything" },
-  { time: 119, text: "A little light, a little spark" },
-  { time: 142, text: "Hold on to this feeling" },
-  { time: 166, text: "Until the morning comes" },
-  { time: 190, text: "The city sleeps but we don't" },
+  { time: 5, text: "Silver static on the radio" },
+  { time: 10, text: "Every street is glowing" },
+  { time: 15, text: "And we've got nowhere else to go" },
+  { time: 20, text: "We could be royalty" },
+  { time: 25, text: "Running through the velvet dark" },
+  { time: 30, text: "We could be everything" },
+  { time: 35, text: "A little light, a little spark" },
+  { time: 40, text: "Hold on to this feeling" },
+  { time: 44, text: "Until the morning comes" },
+  { time: 47, text: "The city sleeps but we don't" },
 ];
 
 export function getSong(id: string) {

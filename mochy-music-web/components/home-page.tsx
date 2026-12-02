@@ -82,7 +82,7 @@ export function HomePage() {
       <motion.section initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}><RewrapBanner /></motion.section>
       <motion.section initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}><SectionHeader title="Made for you" eyebrow="UNAPOLOGETICALLY YOURS" /><div className="media-grid">{collections.slice(0, 5).map((collection) => <CollectionCard key={collection.id} collection={collection} large />)}</div></motion.section>
       <motion.section initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}><SectionHeader title="Your heavy rotation" /><div className="artist-grid">{["the-weeknd", "m83", "egzod", "lumen", "alia", "monoclub"].map((id) => <ArtistCard key={id} artistId={id} />)}</div></motion.section>
-      <motion.section className="home-endnote" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}><Sparkles size={22} /><h2>More music. Less noise.</h2><p>This web preview uses local demo data and artwork. Connect a playback provider to make it yours.</p><Link href="/settings/integrations">Explore integrations <ArrowRight size={16} /></Link></motion.section>
+      <motion.section className="home-endnote" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}><Sparkles size={22} /><h2>More music. Less noise.</h2><p>Built-in entries play original local soundscape previews, not commercial recordings. Import your own media to make the library yours.</p><Link href="/library">Explore your library <ArrowRight size={16} /></Link></motion.section>
     </div>
   </main>;
 }

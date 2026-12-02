@@ -258,11 +258,11 @@ install_zlib() {
 install_openssl() {
   local install="$ROOT/providers/openssl" source="$SOURCES/openssl"
   if [[ -x $install/bin/openssl ]] && \
-     LD_LIBRARY_PATH="$install/lib" "$install/bin/openssl" version | grep -q 'OpenSSL 3.5.10'; then return; fi
+     LD_LIBRARY_PATH="$install/lib64" "$install/bin/openssl" version | grep -q 'OpenSSL 3.5.10'; then return; fi
   clone_tag https://github.com/openssl/openssl.git openssl-3.5.10 "$source"
   (cd "$source" && ./Configure --prefix="$install" --openssldir="$install/ssl" shared && \
     make -j"$JOBS" build_sw && make install_sw)
-  LD_LIBRARY_PATH="$install/lib" "$install/bin/openssl" version
+  LD_LIBRARY_PATH="$install/lib64" "$install/bin/openssl" version
 }
 
 install_libffi() {
@@ -299,8 +299,9 @@ install_python312_mitmproxy() {
     clone_tag https://github.com/python/cpython.git v3.12.16 "$source"
     (cd "$source" && \
       CPPFLAGS="-I$zlib/include -I$openssl/include -I$ffi/include" \
-      LDFLAGS="-L$zlib/lib -L$openssl/lib -L$ffi/lib/x86_64-linux-gnu -Wl,-rpath,$zlib/lib -Wl,-rpath,$openssl/lib -Wl,-rpath,$ffi/lib/x86_64-linux-gnu" \
-      ./configure --prefix="$install" --with-ensurepip=install --with-openssl="$openssl" --with-openssl-rpath=auto && \
+      LDFLAGS="-L$zlib/lib -L$openssl/lib64 -L$ffi/lib/x86_64-linux-gnu -Wl,-rpath,$zlib/lib -Wl,-rpath,$openssl/lib64 -Wl,-rpath,$ffi/lib/x86_64-linux-gnu" \
+      OPENSSL_LDFLAGS="-L$openssl/lib64" \
+      ./configure --prefix="$install" --with-ensurepip=install --with-openssl="$openssl" --with-openssl-rpath="$openssl/lib64" && \
       make -j"$JOBS" && make install)
   fi
   if [[ ! -x $ROOT/python/mitmproxy-venv/bin/python ]]; then

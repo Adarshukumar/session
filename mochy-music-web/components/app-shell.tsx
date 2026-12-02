@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Home, Library, Repeat, Repeat1, Search, Shuffle, SkipForward } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Artwork } from "./artwork";
 import { MochyLogo } from "./mochy-logo";
 import { usePlayer } from "./player-provider";
@@ -64,6 +64,22 @@ function BottomChrome() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { preferences, backendReady } = usePlayer();
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!backendReady || restored.current) return;
+    restored.current = true;
+    const last = window.localStorage.getItem("mochy-last-route");
+    if (preferences.restoreLastTab && pathname === "/" && last && last !== "/" && !/^\/(onboarding|recap|rewrap|tv)/.test(last)) {
+      router.replace(last);
+      return;
+    }
+    if (!/^\/(onboarding|recap|rewrap|tv)/.test(pathname)) window.localStorage.setItem("mochy-last-route", pathname);
+  }, [backendReady, pathname, preferences.restoreLastTab, router]);
+  useEffect(() => {
+    if (backendReady && restored.current && !/^\/(onboarding|recap|rewrap|tv)/.test(pathname)) window.localStorage.setItem("mochy-last-route", pathname);
+  }, [backendReady, pathname]);
   const immersive = pathname.startsWith("/onboarding") || pathname.startsWith("/recap") || pathname.startsWith("/rewrap") || pathname.startsWith("/tv");
   if (immersive) return <>{children}<FullPlayer /><SongMenu /><ToastViewport /></>;
   return <div className="app-shell">

@@ -24,6 +24,10 @@ img, svg { display: block; }
 h1, h2, h3, p { margin: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 ::selection { background: #776ba3; color: #fff; }
+html[data-font="system"] body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+html[data-blur="off"] * { backdrop-filter: none !important; }
+@keyframes title-marquee { 0%, 20% { transform: translateX(0); } 75%, 100% { transform: translateX(calc(-100% + 220px)); } }
+html[data-marquee="on"] .full-song-meta h2.is-marquee:hover { overflow: visible; text-overflow: clip; animation: title-marquee 6s ease-in-out infinite alternate; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -169,8 +173,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .song-menu-heading h3 { font-size: 18px; letter-spacing: -.025em; }
 .song-menu-heading p { color: var(--muted); margin-top: 6px; font-size: 12px; }
 .song-menu-featured { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-.song-menu-featured button { background: #262626; border-radius: 18px; padding: 17px; display: flex; align-items: center; gap: 12px; text-align: left; }
-.song-menu-featured button:hover { background: #303030; }
+.song-menu-featured button, .song-menu-featured a { background: #262626; border-radius: 18px; padding: 17px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.song-menu-featured button:hover, .song-menu-featured a:hover { background: #303030; }
 .song-menu-featured span { display: flex; flex-direction: column; gap: 4px; }
 .song-menu-featured strong { font-size: 12px; }
 .song-menu-featured small { font-size: 10px; color: var(--muted); }
@@ -178,6 +182,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .menu-list button { width: 100%; min-height: 49px; display: flex; align-items: center; gap: 14px; padding: 0 15px; border-radius: 13px; background: transparent; text-align: left; color: #d5d5d5; font-size: 12px; }
 .menu-list button:hover { background: #ffffff0a; color: #fff; }
 .menu-list svg { color: #aaa; }
+.menu-list .danger-action, .menu-list .danger-action svg { color: #e6a49d; }
+.primary-button:disabled, .secondary-button:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+.visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
 
 .empty-state { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 20px; }
 .empty-state-icon { width: 68px; height: 68px; display: grid; place-items: center; background: var(--surface-raised); border-radius: 50%; color: var(--muted); margin-bottom: 20px; }

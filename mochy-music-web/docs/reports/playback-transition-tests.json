@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-02T10:12:07.188Z",
+  "passed": 3,
+  "failed": 0,
+  "results": [
+    {
+      "name": "two-deck crossfade overlaps and transfers active source",
+      "status": "passed"
+    },
+    {
+      "name": "repeat-one restarts the same real source after ended",
+      "status": "passed"
+    },
+    {
+      "name": "no transition runtime errors",
+      "status": "passed"
+    }
+  ],
+  "errors": []
+}

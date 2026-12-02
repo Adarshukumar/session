@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Cloud, Database, ExternalLink, Laptop, MonitorSpeaker, Puzzle, RotateCcw, Sparkles, Tv } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Cloud, Database, ExternalLink, Laptop, MonitorSpeaker, Puzzle, RefreshCw, Sparkles, Tv } from "lucide-react";
 import { notFound, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AudioLabPage } from "./audio-lab-page";
 import { usePlayer } from "./player-provider";
 import { SettingsIcon } from "./settings-icons";
@@ -18,10 +18,10 @@ export function SettingsSectionPage({ id }: { id: string }) {
     <SubpageHeader title={section.title} subtitle={section.description} icon={section.icon} />
     {id === "integrations" ? <Integrations /> : id === "modules" ? <Modules /> : id === "devices" ? <Devices /> : <>
       {id === "storage" && <StorageOverview />}
-      <div className="settings-group">{section.rows.map((row) => <SettingItem key={row.id} row={row} section={id} />)}</div>
+      {section.rows.length > 0 && <div className="settings-group">{section.rows.map((row) => <SettingItem key={row.id} row={row} />)}</div>}
       {id === "now-playing" && <PlayerShortcut />}
       {id === "customisation" && <AccentPicker />}
-      <div className="settings-native-note"><CircleAlert size={18} /><p>These controls update the web interface where supported. Native playback features require a connected audio service.</p></div>
+      <div className="settings-native-note"><CircleAlert size={18} /><p>These controls apply to local web playback and interface behavior. They do not imply external streaming accounts, Android platform services, or cloud synchronization.</p></div>
     </>}
   </main>;
 }
@@ -31,14 +31,27 @@ function SubpageHeader({ title, subtitle, icon }: { title: string; subtitle: str
   return <header className="subpage-header"><IconButton label="Back to settings" onClick={() => router.push("/settings")}><ArrowLeft size={20} /></IconButton><div className="subpage-title-icon"><SettingsIcon name={icon} size={26} /></div><div><h1>{title}</h1><p>{subtitle}</p></div></header>;
 }
 
-function SettingItem({ row, section }: { row: SettingRow; section: string }) {
-  const [enabled, setEnabled] = useState(!["wifi", "background"].includes(row.id));
-  const [value, setValue] = useState(row.value ?? 6);
-  const [choice, setChoice] = useState(row.options?.[section === "customisation" && row.id === "speed" ? 2 : 0]);
-  const { motionEnabled, setMotionEnabled, toast } = usePlayer();
-  const actualEnabled = row.id === "motion" ? motionEnabled : enabled;
-  const changeToggle = (next: boolean) => { setEnabled(next); if (row.id === "motion") setMotionEnabled(next); };
-  return <div className="setting-row"><div className="setting-row-copy"><strong>{row.title}</strong><p>{row.description}</p>{row.type === "slider" && <div className="setting-slider"><input type="range" aria-label={row.title} min={0} max={20} value={value} onChange={(event) => setValue(Number(event.target.value))} style={{ "--seek-progress": `${value / 20 * 100}%` } as React.CSSProperties} /><span>{value}s</span></div>}{row.type === "action" && <button className="setting-action" onClick={() => toast("Local demo artwork cache cleared")}><RotateCcw size={14} />Clear cache</button>}</div>{row.type === "toggle" && <Toggle checked={actualEnabled} onChange={changeToggle} label={row.title} />}{row.type === "select" && <select aria-label={row.title} value={choice} onChange={(event) => setChoice(event.target.value)}>{row.options?.map((option) => <option key={option}>{option}</option>)}</select>}</div>;
+function SettingItem({ row }: { row: SettingRow }) {
+  const { preferences, updatePreference, setEffect, crossfade, setCrossfade, playbackRate, setPlaybackRate, setVideoQuality } = usePlayer();
+  const toggles: Record<string, boolean> = {
+    motion: preferences.motion, blur: preferences.blur, swipe: preferences.swipeArtwork, hold: preferences.holdForStyles,
+    lyrics: preferences.keepAwake, marquee: preferences.marquee, remember: preferences.restoreLastTab,
+    background: preferences.pauseWhenHidden, haptics: preferences.haptics, normalize: preferences.effects.Loudness,
+  };
+  const changeToggle = (value: boolean) => {
+    if (row.id === "normalize") { setEffect("Loudness", value); return; }
+    const keys: Record<string, keyof typeof preferences> = { motion: "motion", blur: "blur", swipe: "swipeArtwork", hold: "holdForStyles", lyrics: "keepAwake", marquee: "marquee", remember: "restoreLastTab", background: "pauseWhenHidden", haptics: "haptics" };
+    const key = keys[row.id]; if (key) updatePreference({ [key]: value });
+  };
+  const choice = row.id === "quality" ? (preferences.videoQuality === "auto" ? "Auto" : `${preferences.videoQuality}p`) : row.id === "speed" ? `${playbackRate}×` : row.id === "font" ? (preferences.font === "inter" ? "Inter" : "System default") : row.options?.[0];
+  const changeChoice = (value: string) => {
+    if (row.id === "quality") setVideoQuality(value === "Auto" ? "auto" : value === "360p" ? "360" : "720");
+    if (row.id === "speed") setPlaybackRate(Number(value.replace("×", "")));
+    if (row.id === "font") updatePreference({ font: value === "Inter" ? "inter" : "system" });
+  };
+  return <div className="setting-row"><div className="setting-row-copy"><strong>{row.title}</strong><p>{row.description}</p>
+    {row.type === "slider" && <div className="setting-slider"><input type="range" aria-label={row.title} min={0} max={12} value={crossfade} onChange={(event) => setCrossfade(Number(event.target.value))} style={{ "--seek-progress": `${crossfade / 12 * 100}%` } as React.CSSProperties} /><span>{crossfade}s</span></div>}
+  </div>{row.type === "toggle" && <Toggle checked={toggles[row.id] ?? false} onChange={changeToggle} label={row.title} />}{row.type === "select" && <select aria-label={row.title} value={choice} onChange={(event) => changeChoice(event.target.value)}>{row.options?.map((option) => <option key={option}>{option}</option>)}</select>}</div>;
 }
 
 function PlayerShortcut() {
@@ -47,30 +60,39 @@ function PlayerShortcut() {
 }
 
 function AccentPicker() {
-  const [accent, setAccent] = useState("Mochy");
+  const { preferences, updatePreference } = usePlayer();
   const choices = [{ name: "Mochy", value: "#d9d4ff" }, { name: "Peach", value: "#f0b89f" }, { name: "Sage", value: "#b4c7a4" }, { name: "Sky", value: "#a7c9e8" }];
-  return <div className="accent-picker"><span className="eyebrow">INTERFACE ACCENT</span><h3>A little more you.</h3><div>{choices.map((choice) => <button key={choice.name} className={accent === choice.name ? "is-active" : ""} onClick={() => { setAccent(choice.name); document.documentElement.style.setProperty("--accent", choice.value); }}><span style={{ background: choice.value }}>{accent === choice.name && <Check size={16} />}</span>{choice.name}</button>)}</div></div>;
+  return <div className="accent-picker"><span className="eyebrow">INTERFACE ACCENT</span><h3>A little more you.</h3><div>{choices.map((choice) => <button key={choice.name} className={preferences.accent === choice.value ? "is-active" : ""} onClick={() => updatePreference({ accent: choice.value })}><span style={{ background: choice.value }}>{preferences.accent === choice.value && <Check size={16} />}</span>{choice.name}</button>)}</div></div>;
 }
 
+type StorageData = { importedCount: number; importedBytes: number; favoriteCount: number; historyCount: number; playlistCount: number; databaseBytes: number; demoMediaBytes: number; demoFileCount: number; totalBytes: number };
+const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 function StorageOverview() {
-  return <div className="storage-overview"><div><Database size={25} /><span><strong>18.4 MB</strong><small>Web preview storage</small></span></div><div className="storage-bar"><span /></div><div className="storage-legend"><span><i />Artwork & fonts <strong>14.8 MB</strong></span><span><i />Preferences <strong>3.6 MB</strong></span></div></div>;
+  const [data, setData] = useState<StorageData | null>(null);
+  const [error, setError] = useState("");
+  const load = async () => {
+    setError("");
+    try { const response = await fetch("/api/storage", { cache: "no-store" }); if (!response.ok) throw new Error("Storage measurement failed"); setData(await response.json() as StorageData); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Storage measurement failed"); }
+  };
+  useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, []);
+  return <><div className="storage-overview"><div><Database size={25} /><span><strong>{data ? megabytes(data.totalBytes) : "Measuring…"}</strong><small>Measured on this server · no cache estimate</small></span><IconButton label="Refresh storage measurement" onClick={() => void load()}><RefreshCw size={17} /></IconButton></div><div className="storage-bar"><span style={{ width: data ? `${Math.min(100, Math.max(3, data.totalBytes / (200 * 1024 * 1024) * 100))}%` : "3%" }} /></div><div className="storage-legend"><span><i />Demo media <strong>{data ? `${megabytes(data.demoMediaBytes)} · ${data.demoFileCount} files` : "—"}</strong></span><span><i />Imports <strong>{data ? `${megabytes(data.importedBytes)} · ${data.importedCount} tracks` : "—"}</strong></span><span><i />SQLite <strong>{data ? megabytes(data.databaseBytes) : "—"}</strong></span></div></div>{error && <p className="form-error" role="alert">{error}</p>}{data && <div className="settings-native-note"><CircleAlert size={18} /><p>{data.favoriteCount} favorites, {data.historyCount} history events, and {data.playlistCount} playlists are stored in the local SQLite library. Downloads saved to your device are not counted here.</p></div>}</>;
 }
 
 const integrations = [
-  { id: "youtube", name: "YouTube Music", description: "Streaming and library provider", mark: "▶", color: "#f33" },
-  { id: "spotify", name: "Spotify", description: "Import playlists and library", mark: "≋", color: "#1ed760" },
-  { id: "lastfm", name: "Last.fm", description: "Scrobble your listening history", mark: "L", color: "#e13439" },
-  { id: "discord", name: "Discord", description: "Share what you're listening to", mark: "D", color: "#6878e8" },
+  { id: "youtube", name: "YouTube Music", description: "Streaming and library provider", mark: "▶", color: "#f33", reason: "No YouTube provider, API credentials, or licensed stream relay is configured." },
+  { id: "spotify", name: "Spotify", description: "Playlist import and library provider", mark: "≋", color: "#1ed760", reason: "Spotify OAuth and a playback SDK session are not configured." },
+  { id: "lastfm", name: "Last.fm", description: "Scrobble listening history", mark: "L", color: "#e13439", reason: "A Last.fm API key and authenticated user session are required." },
+  { id: "discord", name: "Discord", description: "Share what you're listening to", mark: "D", color: "#6878e8", reason: "Discord Rich Presence requires a native desktop bridge; it is not available in this browser port." },
 ];
-
 function Integrations() {
-  const [connected, setConnected] = useState<Set<string>>(new Set());
   const { toast } = usePlayer();
-  return <><div className="integration-list">{integrations.map((integration) => <div className="integration-card" key={integration.id}><span className="integration-mark" style={{ color: integration.color }}>{integration.mark}</span><div><strong>{integration.name}</strong><p>{integration.description}</p><span className={connected.has(integration.id) ? "connected" : ""}>{connected.has(integration.id) ? "● Connected for demo" : "Not connected"}</span></div><button onClick={() => { setConnected((old) => { const next = new Set(old); if (next.has(integration.id)) next.delete(integration.id); else next.add(integration.id); return next; }); toast(connected.has(integration.id) ? `${integration.name} disconnected` : `${integration.name} demo connection enabled`); }}>{connected.has(integration.id) ? "Disconnect" : "Connect"}</button></div>)}</div><div className="settings-native-note"><Cloud size={18} /><p>These are interface-only demo connections. OAuth and provider APIs must be configured on a secure Next.js backend before real accounts can be used.</p></div></>;
+  return <><div className="integration-list">{integrations.map((integration) => <div className="integration-card" key={integration.id}><span className="integration-mark" style={{ color: integration.color }}>{integration.mark}</span><div><strong>{integration.name}</strong><p>{integration.description}</p><span>Not configured</span></div><button onClick={() => toast(integration.reason)}>Requirements</button></div>)}</div><div className="settings-native-note"><Cloud size={18} /><p>No provider account is contacted by this build. Local imports, generated previews, playback, and library storage work without OAuth. Provider support must be implemented with licensed APIs and secure server-side credentials before it can be enabled.</p></div></>;
 }
 
 function Devices() {
-  return <><div className="current-device"><span><Laptop size={28} /></span><div><small>THIS DEVICE</small><h3>Web browser</h3><p>Next.js interface · Demo transport</p></div><i /></div><div className="device-grid"><Link href="/tv" className="device-card"><Tv size={30} /><span><strong>Mochy TV</strong><small>Keyboard and remote-friendly layout</small></span><ArrowRight size={18} /></Link><button className="device-card" onClick={() => alert("Browser audio output selection is platform dependent. Use your system audio settings to choose an output.")}><MonitorSpeaker size={30} /><span><strong>Audio output</strong><small>System default</small></span><ChevronRight size={18} /></button></div><div className="settings-group"><SettingItem section="devices" row={{ id: "remote", title: "Remote keyboard controls", description: "Use arrows, Enter, and playback keys in TV mode.", type: "toggle" }} /><SettingItem section="devices" row={{ id: "wifi", title: "Same-network discovery", description: "Reserved for a future local device adapter.", type: "toggle" }} /></div></>;
+  const { toast, playbackStatus } = usePlayer();
+  return <><div className="current-device"><span><Laptop size={28} /></span><div><small>THIS DEVICE</small><h3>Web browser</h3><p>HTML media + Web Audio · {playbackStatus}</p></div><i /></div><div className="device-grid"><Link href="/tv" className="device-card"><Tv size={30} /><span><strong>Mochy TV</strong><small>Keyboard and remote-friendly layout</small></span><ArrowRight size={18} /></Link><button className="device-card" onClick={() => toast("Use your operating system's audio output settings. Per-device browser output selection is not configured in this build.")}><MonitorSpeaker size={30} /><span><strong>Audio output</strong><small>System default</small></span><ChevronRight size={18} /></button></div><div className="settings-native-note"><CircleAlert size={18} /><p>TV mode supports arrow keys, Enter, Space, and Backspace. Same-network discovery, Chromecast, and native remote pairing are not available in this browser build.</p></div></>;
 }
 
 function Modules() {

@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-02T10:04:39.486Z",
+  "passed": 9,
+  "failed": 0,
+  "results": [
+    {
+      "name": "browser metadata validation and real MP3 import",
+      "status": "passed"
+    },
+    {
+      "name": "imported file really streams and advances",
+      "status": "passed"
+    },
+    {
+      "name": "favorites survive a full reload",
+      "status": "passed"
+    },
+    {
+      "name": "add import to a new persistent playlist",
+      "status": "passed"
+    },
+    {
+      "name": "playlist rename persists after reload",
+      "status": "passed"
+    },
+    {
+      "name": "history contains the imported play",
+      "status": "passed"
+    },
+    {
+      "name": "playlist deletion persists",
+      "status": "passed"
+    },
+    {
+      "name": "import removal deletes the uploaded source",
+      "status": "passed"
+    },
+    {
+      "name": "no library runtime errors",
+      "status": "passed"
+    }
+  ],
+  "errors": []
+}

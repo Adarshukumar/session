@@ -1,25 +1,42 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { MotionConfig } from "motion/react";
-import { getSong, songs, type Song } from "@/lib/data";
+import { getVideoUrl, songs, type Song } from "@/lib/data";
+import { defaultPreferences, preferencesSchema, type HistoryEntry, type LibraryState, type Playlist, type Preferences } from "@/lib/contracts";
+import { AudioEngine } from "@/lib/client/audio-engine";
 
-export type PlayerStyle = "flagship" | "turntable" | "poster" | "timeline" | "lyrics" | "ipod" | "bedside" | "bedside-tiles" | "video";
+export type PlayerStyle = Preferences["playerStyle"];
 export type PlayerPage = "cover" | "lyrics" | "queue";
-export type RepeatMode = "off" | "all" | "one";
-export type CoverStyle = "square" | "disc" | "edge";
-export type BackgroundStyle = "gradient" | "blur" | "plain";
-
+export type RepeatMode = Preferences["repeat"];
+export type CoverStyle = Preferences["coverStyle"];
+export type BackgroundStyle = Preferences["backgroundStyle"];
+export type VideoQuality = Preferences["videoQuality"];
+export type VideoFit = Preferences["videoFit"];
 type Toast = { id: number; message: string };
+type PlaybackStatus = "idle" | "loading" | "playing" | "paused" | "error";
+
+async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => null) as T & { error?: { message?: string } };
+  if (!response.ok) throw new Error(data?.error?.message ?? `Request failed (${response.status})`);
+  return data;
+}
 
 type PlayerContextValue = {
   currentSong: Song;
+  allSongs: Song[];
   queue: string[];
   isPlaying: boolean;
+  buffering: boolean;
+  playbackStatus: PlaybackStatus;
+  mediaError: string | null;
   progress: number;
   volume: number;
   previousVolume: number;
   liked: Set<string>;
+  history: HistoryEntry[];
+  playlists: Playlist[];
   shuffle: boolean;
   repeat: RepeatMode;
   expanded: boolean;
@@ -32,6 +49,21 @@ type PlayerContextValue = {
   menuSong: Song | null;
   toasts: Toast[];
   motionEnabled: boolean;
+  preferences: Preferences;
+  updatePreference: (patch: Partial<Preferences>) => void;
+  backendReady: boolean;
+  backendError: string | null;
+  playbackRate: number;
+  eqEnabled: boolean;
+  eqBands: number[];
+  effects: Preferences["effects"];
+  crossfade: number;
+  videoQuality: VideoQuality;
+  videoFit: VideoFit;
+  videoBuffering: boolean;
+  videoError: string | null;
+  videoRef: RefObject<HTMLVideoElement | null>;
+  analyser: () => AnalyserNode | null;
   playSong: (id: string, queueIds?: string[]) => void;
   togglePlay: () => void;
   next: () => void;
@@ -53,144 +85,501 @@ type PlayerContextValue = {
   openSongMenu: (id: string) => void;
   closeSongMenu: () => void;
   playNext: (id: string) => void;
+  removeFromQueue: (id: string) => void;
   toast: (message: string) => void;
   setMotionEnabled: (enabled: boolean) => void;
+  setPlaybackRate: (value: number) => void;
+  setEqEnabled: (enabled: boolean) => void;
+  setEqBands: (bands: number[]) => void;
+  setEffect: (name: keyof Preferences["effects"], enabled: boolean) => void;
+  setCrossfade: (seconds: number) => void;
+  setVideoQuality: (quality: VideoQuality) => void;
+  setVideoFit: (fit: VideoFit) => void;
+  requestPictureInPicture: () => Promise<boolean>;
+  refreshLibrary: () => Promise<void>;
+  importMedia: (file: File) => Promise<void>;
+  removeImportedSong: (id: string) => Promise<void>;
+  createPlaylist: (name: string, songIds?: string[]) => Promise<void>;
+  updatePlaylist: (id: string, input: { name?: string; songIds?: string[] }) => Promise<void>;
+  deletePlaylist: (id: string) => Promise<void>;
 };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [currentId, setCurrentId] = useState("royalty");
+  const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
   const [queue, setQueue] = useState<string[]>(songs.map((song) => song.id));
+  const [importedSongs, setImportedSongs] = useState<Song[]>([]);
   const [isPlaying, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(46);
-  const [volume, setVolumeState] = useState(0.72);
+  const [buffering, setBuffering] = useState(false);
+  const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>("idle");
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [mediaDuration, setMediaDuration] = useState(0);
   const [previousVolume, setPreviousVolume] = useState(0.72);
-  const [liked, setLiked] = useState<Set<string>>(new Set(["royalty", "midnight-city", "slow-bloom"]));
-  const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState<RepeatMode>("off");
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [playerPage, setPlayerPage] = useState<PlayerPage>("cover");
-  const [playerStyle, setPlayerStyleState] = useState<PlayerStyle>("flagship");
-  const [coverStyle, setCoverStyle] = useState<CoverStyle>("square");
-  const [backgroundStyle, setBackgroundStyle] = useState<BackgroundStyle>("gradient");
   const [studioOpen, setStudioOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [menuSongId, setMenuSongId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [motionEnabled, setMotionEnabledState] = useState(true);
-  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
+  const [ready, setReady] = useState(false);
+  const [backendReady, setBackendReady] = useState(false);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [videoBuffering, setVideoBuffering] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [autoQuality, setAutoQuality] = useState<360 | 720>(720);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const secondaryAudioRef = useRef<HTMLAudioElement>(null);
+  const activeDeckRef = useRef<0 | 1>(0);
+  const crossfadeRef = useRef<{ from: 0 | 1; to: 0 | 1; seconds: number; started: boolean } | null>(null);
+  const crossfadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const engineRef = useRef<AudioEngine | null>(null);
+  const pendingPlayRef = useRef(false);
+  const pendingSeekRef = useRef(0);
+  const recordedTrackRef = useRef("");
+  const historyIdRef = useRef<number | null>(null);
+  const historyIdsRef = useRef(new Map<number, number>());
+  const playSessionRef = useRef(0);
+  const listenedSecondsRef = useRef(0);
+  const lastListeningWallRef = useRef<number | null>(null);
+  const historyQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const lastPositionSaveRef = useRef(0);
+  const preferenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const preferenceQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const preferencesRef = useRef(preferences);
+  const preferenceRevisionRef = useRef(0);
+  const queueRef = useRef(queue);
+  const currentIdRef = useRef(currentId);
+  useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => { currentIdRef.current = currentId; }, [currentId]);
 
-  const currentSong = getSong(currentId);
+  const getDeckAudio = useCallback((deck: 0 | 1) => deck === 0 ? audioRef.current : secondaryAudioRef.current, []);
+  const getAudio = useCallback(() => getDeckAudio(activeDeckRef.current), [getDeckAudio]);
+  const cancelCrossfade = useCallback(() => {
+    if (crossfadeTimerRef.current) clearTimeout(crossfadeTimerRef.current);
+    crossfadeTimerRef.current = null;
+    crossfadeRef.current = null;
+    getDeckAudio(activeDeckRef.current === 0 ? 1 : 0)?.pause();
+    engineRef.current?.resetDeck(activeDeckRef.current);
+  }, [getDeckAudio]);
+
+  const allSongs = useMemo(() => [...importedSongs, ...songs], [importedSongs]);
+  const findSong = useCallback((id: string) => allSongs.find((song) => song.id === id) ?? songs[0], [allSongs]);
+  const baseSong = findSong(currentId);
+  const currentSong = useMemo(() => ({ ...baseSong, duration: mediaDuration > 0 ? mediaDuration : baseSong.duration }), [baseSong, mediaDuration]);
+  const volume = preferences.volume;
 
   const toast = useCallback((message: string) => {
     const id = Date.now() + Math.random();
     setToasts((items) => [...items.slice(-2), { id, message }]);
-    window.setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 2800);
+    window.setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 3200);
   }, []);
 
-  const next = useCallback(() => {
-    if (shuffle) {
-      const choices = queue.filter((id) => id !== currentId);
-      const randomId = choices[Math.floor(Math.random() * choices.length)] ?? queue[0];
-      if (randomId) setCurrentId(randomId);
-    } else {
-      const index = queue.indexOf(currentId);
-      const nextId = queue[(index + 1 + queue.length) % queue.length] ?? songs[0].id;
-      setCurrentId(nextId);
-    }
-    setProgress(0);
-    setPlayerPage("cover");
-  }, [currentId, queue, shuffle]);
+  const schedulePreferenceSave = useCallback(() => {
+    if (preferenceTimerRef.current) clearTimeout(preferenceTimerRef.current);
+    preferenceTimerRef.current = setTimeout(() => {
+      preferenceTimerRef.current = null;
+      const save = async () => {
+        try {
+          await requestJson("/api/state", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences: preferencesRef.current }) });
+          setBackendReady(true);
+          setBackendError(null);
+        } catch (error) {
+          setBackendReady(false);
+          setBackendError(error instanceof Error ? error.message : "Could not save preferences");
+        }
+      };
+      preferenceQueueRef.current = preferenceQueueRef.current.then(save, save);
+    }, 350);
+  }, []);
 
-  const previous = useCallback(() => {
-    if (progress > 5) {
-      setProgress(0);
-      return;
-    }
-    const index = queue.indexOf(currentId);
-    const previousId = queue[(index - 1 + queue.length) % queue.length] ?? songs[0].id;
-    setCurrentId(previousId);
-    setProgress(0);
-    setPlayerPage("cover");
-  }, [currentId, progress, queue]);
+  const updatePreferences = useCallback((patch: Partial<Preferences>) => {
+    preferenceRevisionRef.current += 1;
+    const old = preferencesRef.current;
+    const next = { ...old, ...patch, effects: { ...old.effects, ...patch.effects } };
+    preferencesRef.current = next;
+    setPreferences(next);
+    schedulePreferenceSave();
+  }, [schedulePreferenceSave]);
 
-  const playSong = useCallback((id: string, queueIds?: string[]) => {
-    if (queueIds?.length) setQueue(queueIds);
-    if (id === currentId) {
-      setPlaying((value) => !value);
-      return;
-    }
+  const applyLibraryState = useCallback((state: LibraryState) => {
+    setImportedSongs(state.importedSongs);
+    setLiked(new Set(state.favorites));
+    setHistory(state.history);
+    setPlaylists(state.playlists);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const restore = window.setTimeout(() => {
+      const local = window.localStorage.getItem("mochy-web-settings");
+      if (local) {
+        try {
+          const parsed = preferencesSchema.partial().safeParse(JSON.parse(local));
+          if (parsed.success) setPreferences((old) => ({ ...old, ...parsed.data, effects: { ...old.effects, ...parsed.data.effects } }));
+        } catch { /* The server remains authoritative when local JSON is malformed. */ }
+      } else if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setPreferences((old) => ({ ...old, motion: false }));
+      }
+    }, 0);
+    const preferenceRevision = preferenceRevisionRef.current;
+    requestJson<LibraryState>("/api/state").then((state) => {
+      if (cancelled) return;
+      applyLibraryState(state);
+      if (preferenceRevisionRef.current === preferenceRevision) {
+        setPreferences(state.preferences);
+        preferencesRef.current = state.preferences;
+      }
+      const available = new Set([...songs.map((song) => song.id), ...state.importedSongs.map((song) => song.id)]);
+      const restoredQueue = state.playback.queue.filter((id) => available.has(id));
+      if (restoredQueue.length) setQueue(restoredQueue);
+      if (state.playback.currentSongId && available.has(state.playback.currentSongId)) setCurrentId(state.playback.currentSongId);
+      pendingSeekRef.current = state.playback.currentTime;
+      setProgress(state.playback.currentTime);
+      setBackendReady(true);
+      setBackendError(null);
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      setBackendReady(false);
+      setBackendError(error instanceof Error ? error.message : "Persistent library is unavailable");
+    }).finally(() => { if (!cancelled) setReady(true); });
+    return () => { cancelled = true; window.clearTimeout(restore); };
+  }, [applyLibraryState]);
+
+  useEffect(() => {
+    const flushPreferences = () => {
+      if (!preferenceTimerRef.current) return;
+      clearTimeout(preferenceTimerRef.current); preferenceTimerRef.current = null;
+      const preferences = preferencesRef.current;
+      const save = () => fetch("/api/state", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences }), keepalive: true }).then(() => undefined).catch(() => undefined);
+      preferenceQueueRef.current = preferenceQueueRef.current.then(save, save);
+    };
+    window.addEventListener("pagehide", flushPreferences);
+    return () => window.removeEventListener("pagehide", flushPreferences);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("mochy-web-settings", JSON.stringify(preferences));
+    document.documentElement.dataset.motion = preferences.motion ? "on" : "off";
+    document.documentElement.dataset.blur = preferences.blur ? "on" : "off";
+    document.documentElement.dataset.font = preferences.font;
+    document.documentElement.dataset.marquee = preferences.marquee ? "on" : "off";
+    document.documentElement.style.setProperty("--accent", preferences.accent);
+  }, [preferences]);
+
+  useEffect(() => {
+    engineRef.current?.update(preferences);
+    [audioRef.current, secondaryAudioRef.current].forEach((audio) => {
+      if (audio) { audio.playbackRate = preferences.playbackRate; audio.preservesPitch = true; }
+    });
+    if (videoRef.current) videoRef.current.playbackRate = preferences.playbackRate;
+  }, [preferences]);
+
+  const persistPlayback = useCallback((currentTime?: number) => {
+    if (!ready) return;
+    const body = { playback: { queue: queueRef.current, currentSongId: currentIdRef.current, currentTime: currentTime ?? getAudio()?.currentTime ?? 0 } };
+    fetch("/api/state", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true })
+      .then((response) => { if (!response.ok) throw new Error("Playback state was not saved"); setBackendReady(true); })
+      .catch(() => { setBackendReady(false); setBackendError("Playback state could not be saved"); });
+  }, [getAudio, ready]);
+
+  const recordListening = useCallback((completed: boolean, keepClock = false) => {
+    const songId = currentIdRef.current;
+    if (recordedTrackRef.current !== songId) return;
+    const now = performance.now();
+    if (lastListeningWallRef.current !== null) listenedSecondsRef.current = Math.min(43_200, listenedSecondsRef.current + Math.min(2.5, Math.max(0, (now - lastListeningWallRef.current) / 1000)));
+    lastListeningWallRef.current = keepClock ? now : null;
+    const session = playSessionRef.current;
+    const snapshot = { songId, position: getAudio()?.currentTime ?? 0, completed, listenedSeconds: Math.round(listenedSecondsRef.current * 10) / 10 };
+    historyQueueRef.current = historyQueueRef.current.then(async () => {
+      try {
+        const result = await requestJson<{ id: number; history: HistoryEntry[] }>("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...snapshot, id: historyIdsRef.current.get(session) }) });
+        historyIdsRef.current.set(session, result.id);
+        if (historyIdsRef.current.size > 30) historyIdsRef.current.delete(historyIdsRef.current.keys().next().value ?? session);
+        if (playSessionRef.current === session) historyIdRef.current = result.id;
+        setHistory(result.history);
+      } catch { setBackendError("Listening history could not be saved"); }
+    });
+  }, [getAudio]);
+
+  const selectTrack = useCallback((id: string, autoplay: boolean, queueIds?: string[], completed = false) => {
+    recordListening(completed);
+    playSessionRef.current += 1;
+    historyIdRef.current = null;
+    listenedSecondsRef.current = 0;
+    lastListeningWallRef.current = null;
+    cancelCrossfade();
+    currentIdRef.current = id;
+    if (queueIds?.length) queueRef.current = [...new Set(queueIds)];
+    pendingPlayRef.current = autoplay;
+    pendingSeekRef.current = 0;
+    recordedTrackRef.current = "";
+    setPlaying(autoplay);
+    setPlaybackStatus(autoplay ? "loading" : "paused");
+    setMediaError(null);
+    setVideoError(null);
+    if (queueIds?.length) setQueue([...new Set(queueIds)]);
     setCurrentId(id);
     setProgress(0);
-    setPlaying(true);
+    setMediaDuration(0);
     setPlayerPage("cover");
-  }, [currentId]);
+  }, [cancelCrossfade, recordListening]);
 
-  const togglePlay = useCallback(() => setPlaying((value) => !value), []);
-
-  const toggleLike = useCallback((id = currentId) => {
-    setLiked((old) => {
-      const nextLiked = new Set(old);
-      if (nextLiked.has(id)) nextLiked.delete(id);
-      else nextLiked.add(id);
-      return nextLiked;
-    });
-  }, [currentId]);
-
-  const cycleRepeat = useCallback(() => {
-    setRepeat((value) => value === "off" ? "all" : value === "all" ? "one" : "off");
-  }, []);
-
-  const toggleMute = useCallback(() => {
-    if (volume > 0) {
-      setPreviousVolume(volume);
-      setVolumeState(0);
-    } else {
-      setVolumeState(previousVolume || 0.72);
+  const getFollowingId = useCallback((automatic: boolean) => {
+    const activeQueue = queueRef.current.length ? queueRef.current : songs.map((song) => song.id);
+    const id = currentIdRef.current;
+    const index = activeQueue.indexOf(id);
+    if (automatic && (activeQueue.length < 2 || (preferencesRef.current.repeat === "off" && !preferencesRef.current.shuffle && index === activeQueue.length - 1))) return null;
+    if (preferencesRef.current.shuffle) {
+      const choices = activeQueue.filter((songId) => songId !== id);
+      return choices[Math.floor(Math.random() * choices.length)] ?? activeQueue[0] ?? null;
     }
-  }, [previousVolume, volume]);
-
-  useEffect(() => {
-    if (!isPlaying) return;
-    const timer = window.setInterval(() => {
-      if (progress + 1 < currentSong.duration) {
-        setProgress(progress + 1);
-      } else if (repeat === "one") {
-        setProgress(0);
-      } else if (repeat === "off" && queue.indexOf(currentId) === queue.length - 1 && !shuffle) {
-        setPlaying(false);
-        setProgress(0);
-      } else {
-        next();
-      }
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [currentId, currentSong.duration, isPlaying, next, progress, queue, repeat, shuffle]);
-
-  useEffect(() => {
-    const restore = window.setTimeout(() => {
-      const saved = window.localStorage.getItem("mochy-web-settings");
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as { style?: PlayerStyle; motion?: boolean; cover?: CoverStyle };
-          if (parsed.style) setPlayerStyleState(parsed.style);
-          if (typeof parsed.motion === "boolean") setMotionEnabledState(parsed.motion);
-          if (parsed.cover) setCoverStyle(parsed.cover);
-        } catch { /* Ignore malformed local demo preferences. */ }
-      } else if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        setMotionEnabledState(false);
-      }
-      setPreferencesLoaded(true);
-    }, 0);
-    return () => window.clearTimeout(restore);
+    return activeQueue[(index + 1 + activeQueue.length) % activeQueue.length] ?? null;
   }, []);
 
+  const beginCrossfade = useCallback((id: string, seconds: number) => {
+    if (crossfadeRef.current) return;
+    recordListening(true);
+    playSessionRef.current += 1;
+    historyIdRef.current = null;
+    listenedSecondsRef.current = 0;
+    lastListeningWallRef.current = null;
+    const from = activeDeckRef.current;
+    const to = from === 0 ? 1 : 0;
+    crossfadeRef.current = { from, to, seconds, started: false };
+    activeDeckRef.current = to;
+    setActiveDeck(to);
+    currentIdRef.current = id;
+    pendingSeekRef.current = 0;
+    pendingPlayRef.current = true;
+    recordedTrackRef.current = "";
+    setCurrentId(id);
+    setProgress(0);
+    setMediaDuration(0);
+    setPlaying(true);
+    setPlaybackStatus("loading");
+    setMediaError(null);
+    setVideoError(null);
+    setPlayerPage("cover");
+  }, [recordListening]);
+
+  const next = useCallback(() => {
+    const nextId = getFollowingId(false);
+    if (nextId) selectTrack(nextId, isPlaying);
+  }, [getFollowingId, isPlaying, selectTrack]);
+
+  const seek = useCallback((value: number) => {
+    const audio = getAudio();
+    const duration = audio?.duration || currentSong.duration;
+    const safe = Math.max(0, Math.min(Number.isFinite(value) ? value : 0, duration));
+    if (audio && audio.readyState >= 1) audio.currentTime = safe;
+    pendingSeekRef.current = safe;
+    setProgress(safe);
+    persistPlayback(safe);
+    if (crossfadeRef.current) cancelCrossfade();
+  }, [cancelCrossfade, currentSong.duration, getAudio, persistPlayback]);
+
+  const previous = useCallback(() => {
+    if ((getAudio()?.currentTime ?? progress) > 5) { seek(0); return; }
+    const activeQueue = queueRef.current;
+    const index = activeQueue.indexOf(currentIdRef.current);
+    const previousId = activeQueue[(index - 1 + activeQueue.length) % activeQueue.length] ?? songs[0].id;
+    selectTrack(previousId, isPlaying);
+  }, [getAudio, isPlaying, progress, seek, selectTrack]);
+
+  const startPlayback = useCallback(async () => {
+    const audio = getAudio();
+    if (!audio) return;
+    try {
+      setPlaybackStatus("loading");
+      setMediaError(null);
+      if (!engineRef.current) engineRef.current = new AudioEngine(audioRef.current ?? audio);
+      if (audioRef.current) engineRef.current.attachDeck(audioRef.current, 0);
+      if (secondaryAudioRef.current) engineRef.current.attachDeck(secondaryAudioRef.current, 1);
+      await engineRef.current.ensure();
+      engineRef.current.update(preferencesRef.current);
+      if (!crossfadeRef.current) engineRef.current.resetDeck(activeDeckRef.current);
+      audio.playbackRate = preferencesRef.current.playbackRate;
+      await audio.play();
+    } catch (error) {
+      pendingPlayRef.current = false;
+      setPlaying(false);
+      setPlaybackStatus("error");
+      const message = error instanceof Error && error.name === "NotAllowedError" ? "Browser autoplay was blocked. Press Play again." : "This media could not be played. Try another file.";
+      setMediaError(message);
+      toast(message);
+    }
+  }, [getAudio, toast]);
+
+  const togglePlay = useCallback(() => {
+    const audio = getAudio();
+    if (!audio) return;
+    if (!audio.paused || crossfadeRef.current) { pendingPlayRef.current = false; cancelCrossfade(); audio.pause(); }
+    else { pendingPlayRef.current = true; void startPlayback(); }
+  }, [cancelCrossfade, getAudio, startPlayback]);
+
   useEffect(() => {
-    if (!preferencesLoaded) return;
-    window.localStorage.setItem("mochy-web-settings", JSON.stringify({ style: playerStyle, motion: motionEnabled, cover: coverStyle }));
-    document.documentElement.dataset.motion = motionEnabled ? "on" : "off";
-  }, [coverStyle, motionEnabled, playerStyle, preferencesLoaded]);
+    const listener = () => {
+      if (document.hidden && preferences.pauseWhenHidden && getAudio() && !getAudio()?.paused) togglePlay();
+    };
+    document.addEventListener("visibilitychange", listener);
+    return () => document.removeEventListener("visibilitychange", listener);
+  }, [getAudio, preferences.pauseWhenHidden, togglePlay]);
+
+  useEffect(() => {
+    if (!preferences.haptics || !("vibrate" in navigator)) return;
+    const feedback = (event: PointerEvent) => { if ((event.target as HTMLElement | null)?.closest("button, a")) navigator.vibrate(8); };
+    window.addEventListener("pointerdown", feedback);
+    return () => window.removeEventListener("pointerdown", feedback);
+  }, [preferences.haptics]);
+
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    if (preferences.keepAwake && expanded && playerPage === "lyrics" && "wakeLock" in navigator) {
+      navigator.wakeLock.request("screen").then((sentinel) => { if (cancelled) void sentinel.release(); else lock = sentinel; }).catch(() => undefined);
+    }
+    return () => { cancelled = true; if (lock) void lock.release(); };
+  }, [expanded, playerPage, preferences.keepAwake]);
+
+  const playSong = useCallback((id: string, queueIds?: string[]) => {
+    if (id === currentIdRef.current) { togglePlay(); return; }
+    selectTrack(id, true, queueIds);
+  }, [selectTrack, togglePlay]);
+
+  const toggleLike = useCallback((id = currentIdRef.current) => {
+    const favorite = !liked.has(id);
+    setLiked((old) => { const nextLiked = new Set(old); if (favorite) nextLiked.add(id); else nextLiked.delete(id); return nextLiked; });
+    requestJson<{ favorites: string[] }>(`/api/favorites/${encodeURIComponent(id)}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorite }),
+    }).then((result) => setLiked(new Set(result.favorites))).catch((error: unknown) => {
+      setLiked((old) => { const rollback = new Set(old); if (favorite) rollback.delete(id); else rollback.add(id); return rollback; });
+      toast(error instanceof Error ? error.message : "Could not update Liked Songs");
+    });
+  }, [liked, toast]);
+
+  const handleEnded = useCallback(() => {
+    const audio = getAudio();
+    if (preferencesRef.current.repeat === "one" && audio) {
+      recordListening(true);
+      playSessionRef.current += 1;
+      historyIdRef.current = null;
+      listenedSecondsRef.current = 0;
+      lastListeningWallRef.current = null;
+      recordedTrackRef.current = "";
+      audio.currentTime = 0;
+      pendingPlayRef.current = true;
+      void startPlayback();
+      return;
+    }
+    const nextId = getFollowingId(true);
+    if (!nextId) {
+      recordListening(true);
+      setPlaying(false);
+      setPlaybackStatus("paused");
+      setProgress(0);
+      persistPlayback(0);
+      return;
+    }
+    selectTrack(nextId, true, undefined, true);
+  }, [getAudio, getFollowingId, persistPlayback, recordListening, selectTrack, startPlayback]);
+
+  useEffect(() => {
+    const audio = getAudio();
+    if (!audio) return;
+    if (audio.getAttribute("src") !== currentSong.audioUrl) audio.src = currentSong.audioUrl;
+    audio.load();
+  }, [currentId, currentSong.audioUrl, getAudio]);
+
+  useEffect(() => {
+    if (!ready) return;
+    persistPlayback();
+  }, [currentId, queue, ready, persistPlayback]);
+
+  useEffect(() => {
+    const flush = () => persistPlayback();
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, [persistPlayback]);
+
+  useEffect(() => {
+    const resize = () => setAutoQuality(window.innerWidth < 700 ? 360 : 720);
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+
+  const videoEnabled = expanded && preferences.playerStyle === "video" && Boolean(currentSong.videoUrl);
+  useEffect(() => {
+    const video = videoRef.current;
+    const audio = getAudio();
+    if (!video || !audio || !videoEnabled || !currentSong.videoUrl) { video?.pause(); return; }
+    const quality = preferences.videoQuality === "auto" ? autoQuality : Number(preferences.videoQuality) as 360 | 720;
+    const source = getVideoUrl(currentSong, quality);
+    if (!source) return;
+    if (video.getAttribute("src") !== source) { video.src = source; video.load(); }
+    video.muted = true;
+    video.loop = currentSong.mediaKind === "demo";
+    video.playbackRate = preferences.playbackRate;
+    const sync = (force = false) => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      const target = currentSong.mediaKind === "demo" ? audio.currentTime % video.duration : Math.min(audio.currentTime, Math.max(0, video.duration - 0.04));
+      const drift = Math.abs(video.currentTime - target);
+      if (drift > (force ? 0.045 : 0.32)) {
+        try { video.currentTime = target; } catch { /* Metadata is not seekable yet. */ }
+      }
+      video.playbackRate = preferencesRef.current.playbackRate;
+    };
+    const syncPlayback = () => {
+      sync();
+      if (isPlaying && !audio.paused) void video.play().catch(() => undefined);
+      else video.pause();
+    };
+    const loaded = () => { setVideoError(null); setVideoBuffering(false); syncPlayback(); };
+    const waiting = () => setVideoBuffering(true);
+    const playing = () => { setVideoBuffering(false); sync(true); };
+    const seeked = () => sync(true);
+    const failed = () => { setVideoBuffering(false); setVideoError("The visual stream could not be decoded. Audio can continue independently."); };
+    video.addEventListener("loadedmetadata", loaded);
+    video.addEventListener("canplay", loaded);
+    video.addEventListener("waiting", waiting);
+    video.addEventListener("playing", playing);
+    video.addEventListener("seeked", seeked);
+    video.addEventListener("error", failed);
+    syncPlayback();
+    const timer = window.setInterval(syncPlayback, 250);
+    return () => {
+      window.clearInterval(timer);
+      video.removeEventListener("loadedmetadata", loaded);
+      video.removeEventListener("canplay", loaded);
+      video.removeEventListener("waiting", waiting);
+      video.removeEventListener("playing", playing);
+      video.removeEventListener("seeked", seeked);
+      video.removeEventListener("error", failed);
+      video.pause();
+    };
+  }, [autoQuality, currentSong, getAudio, isPlaying, preferences.playbackRate, preferences.videoQuality, videoEnabled]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: currentSong.title, artist: currentSong.artist, album: currentSong.album });
+    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+    const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ["play", () => { pendingPlayRef.current = true; void startPlayback(); }],
+      ["pause", togglePlay],
+      ["previoustrack", previous], ["nexttrack", next],
+      ["seekto", (details) => { if (details.seekTime !== undefined) seek(details.seekTime); }],
+    ];
+    handlers.forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* Unsupported action. */ } });
+    return () => { handlers.forEach(([action]) => { try { navigator.mediaSession.setActionHandler(action, null); } catch { /* Unsupported action. */ } }); };
+  }, [currentSong, isPlaying, next, previous, seek, startPlayback, togglePlay]);
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -200,7 +589,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (event.code === "Space") { event.preventDefault(); togglePlay(); }
       if (event.key.toLowerCase() === "n") next();
       if (event.key.toLowerCase() === "p") previous();
-      if (event.key.toLowerCase() === "m") toggleMute();
+      if (event.key.toLowerCase() === "m") {
+        if (volume > 0) { setPreviousVolume(volume); updatePreferences({ volume: 0 }); }
+        else updatePreferences({ volume: previousVolume || 0.72 });
+      }
       if (event.key.toLowerCase() === "f") { setExpanded((value) => !value); setPlayerPage("cover"); }
       if (!expanded && event.key.toLowerCase() === "l") toggleLike();
       if (event.key === "Escape") {
@@ -210,49 +602,191 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         else if (expanded && playerPage !== "cover") setPlayerPage("cover");
         else if (expanded) setExpanded(false);
       }
-      if (expanded && event.key === "ArrowRight") setProgress((value) => Math.min(currentSong.duration, value + 10));
-      if (expanded && event.key === "ArrowLeft") setProgress((value) => Math.max(0, value - 10));
+      if (expanded && event.key === "ArrowRight") seek(progress + 10);
+      if (expanded && event.key === "ArrowLeft") seek(progress - 10);
       if (expanded && event.key.toLowerCase() === "l") setPlayerPage(playerPage === "lyrics" ? "cover" : "lyrics");
       if (expanded && event.key.toLowerCase() === "q") setPlayerPage(playerPage === "queue" ? "cover" : "queue");
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
-  }, [currentSong.duration, editorOpen, expanded, menuSongId, next, playerPage, previous, studioOpen, toggleLike, toggleMute, togglePlay]);
+  }, [editorOpen, expanded, menuSongId, next, playerPage, preferences.motion, previous, previousVolume, progress, seek, studioOpen, toggleLike, togglePlay, updatePreferences, volume]);
 
   useEffect(() => {
     document.body.style.overflow = expanded || menuSongId ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [expanded, menuSongId]);
 
+  const refreshLibrary = useCallback(async () => {
+    const state = await requestJson<LibraryState>("/api/state");
+    applyLibraryState(state);
+    setBackendReady(true);
+    setBackendError(null);
+  }, [applyLibraryState]);
+
+  const importMedia = useCallback(async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const state = await requestJson<LibraryState>("/api/import", { method: "POST", body: form });
+    applyLibraryState(state);
+    toast(`Imported “${file.name}”`);
+  }, [applyLibraryState, toast]);
+
+  const removeImportedSong = useCallback(async (id: string) => {
+    const state = await requestJson<LibraryState>(`/api/import/${encodeURIComponent(id)}`, { method: "DELETE" });
+    applyLibraryState(state);
+    setQueue((old) => old.filter((songId) => songId !== id));
+    if (currentIdRef.current === id) selectTrack("royalty", false);
+    toast("Imported track removed");
+  }, [applyLibraryState, selectTrack, toast]);
+
+  const createPlaylist = useCallback(async (name: string, songIds: string[] = []) => {
+    const result = await requestJson<{ playlists: Playlist[] }>("/api/playlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, songIds }) });
+    setPlaylists(result.playlists);
+    toast(`Created “${name}”`);
+  }, [toast]);
+  const updatePlaylist = useCallback(async (id: string, input: { name?: string; songIds?: string[] }) => {
+    const result = await requestJson<{ playlists: Playlist[] }>(`/api/playlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    setPlaylists(result.playlists);
+  }, []);
+  const deletePlaylist = useCallback(async (id: string) => {
+    const result = await requestJson<{ playlists: Playlist[] }>(`/api/playlists/${encodeURIComponent(id)}`, { method: "DELETE" });
+    setPlaylists(result.playlists);
+    toast("Playlist deleted");
+  }, [toast]);
+
+  const requestPictureInPicture = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || !document.pictureInPictureEnabled || !video.requestPictureInPicture) { toast("Picture in Picture is not available in this browser"); return false; }
+    try { await video.requestPictureInPicture(); return true; }
+    catch { toast("Start the video before opening Picture in Picture"); return false; }
+  }, [toast]);
+
+  const getAnalyser = useCallback(() => engineRef.current?.analyser ?? null, []);
+
+  const audioEventHandlers = {
+    onLoadStart: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      setBuffering(true); setPlaybackStatus((old) => old === "idle" ? "loading" : old);
+    },
+    onLoadedMetadata: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      const audio = event.currentTarget;
+      const duration = Number.isFinite(audio.duration) ? audio.duration : baseSong.duration;
+      setMediaDuration(duration);
+      if (pendingSeekRef.current > 0 && pendingSeekRef.current < duration) audio.currentTime = pendingSeekRef.current;
+      else if (pendingSeekRef.current >= duration) audio.currentTime = 0;
+      audio.playbackRate = preferencesRef.current.playbackRate;
+      setBuffering(false);
+    },
+    onCanPlay: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      setBuffering(false); if (pendingPlayRef.current) void startPlayback();
+    },
+    onPlay: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      setPlaying(true); setPlaybackStatus("loading");
+    },
+    onPlaying: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      pendingPlayRef.current = false;
+      setPlaying(true);
+      setBuffering(false);
+      setPlaybackStatus("playing");
+      const crossfade = crossfadeRef.current;
+      if (crossfade && !crossfade.started) {
+        crossfade.started = true;
+        engineRef.current?.crossfade(crossfade.from, crossfade.to, crossfade.seconds);
+        const outgoing = getDeckAudio(crossfade.from);
+        crossfadeTimerRef.current = setTimeout(() => {
+          outgoing?.pause();
+          engineRef.current?.resetDeck(crossfade.to);
+          crossfadeRef.current = null;
+          crossfadeTimerRef.current = null;
+        }, crossfade.seconds * 1000);
+      }
+      lastListeningWallRef.current = performance.now();
+      if (recordedTrackRef.current !== currentIdRef.current) {
+        recordedTrackRef.current = currentIdRef.current;
+        recordListening(false, true);
+      }
+    },
+    onPause: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      if (!pendingPlayRef.current) { setPlaying(false); setPlaybackStatus("paused"); }
+      recordListening(false); persistPlayback(); videoRef.current?.pause();
+    },
+    onWaiting: (event: SyntheticEvent<HTMLAudioElement>) => { if (event.currentTarget === getAudio()) setBuffering(true); },
+    onTimeUpdate: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio()) return;
+      const audio = event.currentTarget;
+      const time = audio.currentTime;
+      const now = performance.now();
+      if (lastListeningWallRef.current !== null) listenedSecondsRef.current = Math.min(43_200, listenedSecondsRef.current + Math.min(2.5, Math.max(0, (now - lastListeningWallRef.current) / 1000)));
+      lastListeningWallRef.current = now;
+      setProgress(time);
+      if (time - lastPositionSaveRef.current >= 15 || time < lastPositionSaveRef.current) { lastPositionSaveRef.current = time; persistPlayback(time); recordListening(false, true); }
+      const fade = preferencesRef.current.crossfade;
+      const remaining = audio.duration - time;
+      if (fade > 0 && preferencesRef.current.repeat !== "one" && !crossfadeRef.current && Number.isFinite(remaining) && remaining <= fade && remaining > 0.08) {
+        const nextId = getFollowingId(true);
+        if (nextId) beginCrossfade(nextId, Math.max(0.1, remaining));
+      }
+    },
+    onEnded: (event: SyntheticEvent<HTMLAudioElement>) => { if (event.currentTarget === getAudio()) handleEnded(); },
+    onError: (event: SyntheticEvent<HTMLAudioElement>) => {
+      if (event.currentTarget !== getAudio() || !currentSong.audioUrl) return;
+      pendingPlayRef.current = false; setPlaying(false); setBuffering(false); setPlaybackStatus("error"); setMediaError("The audio source is unavailable or unsupported in this browser.");
+    },
+  };
+
   const value = useMemo<PlayerContextValue>(() => ({
-    currentSong, queue, isPlaying, progress, volume, previousVolume, liked, shuffle, repeat,
-    expanded, playerPage, playerStyle, coverStyle, backgroundStyle, studioOpen, editorOpen,
-    menuSong: menuSongId ? getSong(menuSongId) : null, toasts, motionEnabled,
-    playSong, togglePlay, next, previous,
-    seek: setProgress,
-    setVolume: setVolumeState,
-    toggleMute, toggleLike, toggleShuffle: () => setShuffle((value) => !value), cycleRepeat,
+    currentSong, allSongs, queue, isPlaying, buffering, playbackStatus, mediaError, progress, volume, previousVolume,
+    liked, history, playlists, shuffle: preferences.shuffle, repeat: preferences.repeat, expanded, playerPage,
+    playerStyle: preferences.playerStyle, coverStyle: preferences.coverStyle, backgroundStyle: preferences.backgroundStyle,
+    studioOpen, editorOpen, menuSong: menuSongId ? findSong(menuSongId) : null, toasts, motionEnabled: preferences.motion,
+    preferences, updatePreference: updatePreferences,
+    backendReady, backendError, playbackRate: preferences.playbackRate, eqEnabled: preferences.eqEnabled,
+    eqBands: preferences.eqBands, effects: preferences.effects, crossfade: preferences.crossfade,
+    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, videoRef,
+    analyser: getAnalyser,
+    playSong, togglePlay, next, previous, seek,
+    setVolume: (value) => updatePreferences({ volume: Math.max(0, Math.min(1, value)) }),
+    toggleMute: () => {
+      if (volume > 0) { setPreviousVolume(volume); updatePreferences({ volume: 0 }); }
+      else updatePreferences({ volume: previousVolume || 0.72 });
+    },
+    toggleLike, toggleShuffle: () => updatePreferences({ shuffle: !preferences.shuffle }),
+    cycleRepeat: () => updatePreferences({ repeat: preferences.repeat === "off" ? "all" : preferences.repeat === "all" ? "one" : "off" }),
     openPlayer: () => setExpanded(true),
     closePlayer: () => { setExpanded(false); setPlayerPage("cover"); setStudioOpen(false); setEditorOpen(false); },
     setPlayerPage,
-    setPlayerStyle: (style) => { setPlayerStyleState(style); setStudioOpen(false); toast(`${style === "bedside-tiles" ? "Bedside Tiles" : style[0].toUpperCase() + style.slice(1)} player selected`); },
-    setCoverStyle, setBackgroundStyle, setStudioOpen, setEditorOpen,
-    openSongMenu: setMenuSongId,
-    closeSongMenu: () => setMenuSongId(null),
+    setPlayerStyle: (style) => { updatePreferences({ playerStyle: style }); setStudioOpen(false); toast(`${style === "bedside-tiles" ? "Bedside Tiles" : style[0].toUpperCase() + style.slice(1)} player selected`); },
+    setCoverStyle: (style) => updatePreferences({ coverStyle: style }),
+    setBackgroundStyle: (style) => updatePreferences({ backgroundStyle: style }),
+    setStudioOpen, setEditorOpen, openSongMenu: setMenuSongId, closeSongMenu: () => setMenuSongId(null),
     playNext: (id) => {
-      setQueue((old) => {
-        const without = old.filter((songId) => songId !== id);
-        const index = without.indexOf(currentId);
-        without.splice(index + 1, 0, id);
-        return without;
-      });
-      toast(`“${getSong(id).title}” will play next`);
+      setQueue((old) => { const without = old.filter((songId) => songId !== id); const index = without.indexOf(currentIdRef.current); without.splice(index + 1, 0, id); return without; });
+      toast(`“${findSong(id).title}” will play next`);
     },
-    toast,
-    setMotionEnabled: setMotionEnabledState,
-  }), [backgroundStyle, coverStyle, currentId, currentSong, cycleRepeat, editorOpen, expanded, isPlaying, liked, menuSongId, motionEnabled, next, playerPage, playerStyle, playSong, previous, previousVolume, progress, queue, repeat, shuffle, studioOpen, toast, toasts, toggleLike, toggleMute, togglePlay, volume]);
+    removeFromQueue: (id) => setQueue((old) => old.filter((songId) => songId !== id)),
+    toast, setMotionEnabled: (enabled) => updatePreferences({ motion: enabled }),
+    setPlaybackRate: (value) => updatePreferences({ playbackRate: value }),
+    setEqEnabled: (enabled) => updatePreferences({ eqEnabled: enabled }),
+    setEqBands: (bands) => { if (bands.length === 7) updatePreferences({ eqBands: bands.map((value) => Math.max(-12, Math.min(12, value))) }); },
+    setEffect: (name, enabled) => updatePreferences({ effects: { ...preferences.effects, [name]: enabled } }),
+    setCrossfade: (seconds) => updatePreferences({ crossfade: seconds }),
+    setVideoQuality: (quality) => updatePreferences({ videoQuality: quality }),
+    setVideoFit: (fit) => updatePreferences({ videoFit: fit }),
+    requestPictureInPicture, refreshLibrary, importMedia, removeImportedSong, createPlaylist, updatePlaylist, deletePlaylist,
+  }), [allSongs, backendError, backendReady, buffering, createPlaylist, currentSong, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
 
-  return <PlayerContext.Provider value={value}><MotionConfig reducedMotion={motionEnabled ? "user" : "always"}>{children}</MotionConfig></PlayerContext.Provider>;
+  return <PlayerContext.Provider value={value}>
+    <MotionConfig reducedMotion={preferences.motion ? "user" : "always"}>
+      {children}
+      <audio ref={audioRef} data-deck="0" data-active={activeDeck === 0 ? "true" : "false"} preload="metadata" {...audioEventHandlers} />
+      <audio ref={secondaryAudioRef} data-deck="1" data-active={activeDeck === 1 ? "true" : "false"} preload="metadata" {...audioEventHandlers} />
+    </MotionConfig>
+  </PlayerContext.Provider>;
 }
 
 export function usePlayer() {

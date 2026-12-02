@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-02T10:24:37.938Z",
+  "passed": 9,
+  "failed": 0,
+  "results": [
+    {
+      "name": "storage endpoint measures local media and database bytes",
+      "status": "passed"
+    },
+    {
+      "name": "collection download is a real ZIP with disclosure manifest",
+      "status": "passed"
+    },
+    {
+      "name": "accessibility and playback preferences persist",
+      "status": "passed"
+    },
+    {
+      "name": "profile name and onboarding completion persist",
+      "status": "passed"
+    },
+    {
+      "name": "measured history drives Stats and Recap without fabricated totals",
+      "status": "passed"
+    },
+    {
+      "name": "mobile routes do not overflow and player controls remain usable",
+      "status": "passed"
+    },
+    {
+      "name": "TV layout responds to arrow-key focus and Enter playback",
+      "status": "passed"
+    },
+    {
+      "name": "interactive controls have accessible names and modal dialogs are labelled",
+      "status": "passed"
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed"
+    }
+  ],
+  "errors": []
+}

@@ -31,7 +31,7 @@ export function SettingsPage() {
         <Link href="/settings/audio-lab" className="settings-recommended"><span className="eyebrow">RECOMMENDED</span><div><span className="recommended-icon"><SettingsIcon name="audio" size={23} /></span><span><strong>Make your sound yours</strong><small>Explore the Audio Lab</small></span><ArrowRight size={20} /></div></Link>
         <div className="settings-divider" />
         <div className="settings-category-list">{settingsSections.map((section, index) => <motion.div key={section.id} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .035 }}><SettingsCategory {...section} /></motion.div>)}</div>
-        <div className="settings-web-note"><Sparkles size={20} /><div><strong>Web port preview</strong><p>Interface preferences are real. Native streaming, DSP, downloads, and Android modules need service adapters.</p></div></div>
+        <div className="settings-web-note"><Sparkles size={20} /><div><strong>Local playback, persistent library</strong><p>Real media, Web Audio DSP, imports, downloads, and preferences work locally. External streaming accounts and Android modules remain explicitly unavailable.</p></div></div>
       </motion.div>}</AnimatePresence>
   </main>;
 }

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronRight, X } from "lucide-react";
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import Link from "next/link";
 
 export function IconButton({ label, children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
@@ -21,21 +21,36 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function Sheet({ open, onClose, title, children, className = "" }: { open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string }) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => {
     if (!open) return;
-    const listener = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => dialogRef.current?.querySelector<HTMLElement>("button, input, select, textarea, a[href], [tabindex='0']")?.focus(), 80);
+    const listener = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseRef.current();
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const controls = [...dialogRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex='0']")].filter((element) => element.getBoundingClientRect().width > 0);
+      if (!controls.length) return;
+      const first = controls[0]; const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, [onClose, open]);
+    return () => { window.clearTimeout(focusTimer); window.removeEventListener("keydown", listener); previous?.focus(); };
+  }, [open]);
 
   return <AnimatePresence>
     {open && <motion.div className="sheet-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.button className="sheet-scrim" aria-label={`Close ${title}`} onClick={onClose} />
       <motion.section
+        ref={dialogRef}
         className={`sheet ${className}`}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         initial={{ y: "100%", opacity: 0.7 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: "100%", opacity: 0 }}
@@ -46,7 +61,7 @@ export function Sheet({ open, onClose, title, children, className = "" }: { open
         onDragEnd={(_, info) => { if (info.offset.y > 130 || info.velocity.y > 900) onClose(); }}
       >
         <div className="sheet-handle" />
-        <header className="sheet-header"><h2>{title}</h2><IconButton label={`Close ${title}`} onClick={onClose}><X size={20} /></IconButton></header>
+        <header className="sheet-header"><h2 id={titleId}>{title}</h2><IconButton label={`Close ${title}`} onClick={onClose}><X size={20} /></IconButton></header>
         <div className="sheet-content">{children}</div>
       </motion.section>
     </motion.div>}

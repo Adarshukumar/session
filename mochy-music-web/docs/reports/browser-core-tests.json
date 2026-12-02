@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-02T10:03:30.970Z",
+  "passed": 11,
+  "failed": 0,
+  "results": [
+    {
+      "name": "startup and local backend",
+      "status": "passed"
+    },
+    {
+      "name": "real MP3 playback advances media clock",
+      "status": "passed"
+    },
+    {
+      "name": "pause halts the media element",
+      "status": "passed"
+    },
+    {
+      "name": "full-player seeking updates the real source",
+      "status": "passed"
+    },
+    {
+      "name": "next track changes and plays a real source",
+      "status": "passed"
+    },
+    {
+      "name": "tempo controls actual playbackRate",
+      "status": "passed"
+    },
+    {
+      "name": "seven-band EQ and effects update without errors",
+      "status": "passed"
+    },
+    {
+      "name": "video decodes and stays synchronized to audio",
+      "status": "passed"
+    },
+    {
+      "name": "video quality switch preserves synchronized offset",
+      "status": "passed"
+    },
+    {
+      "name": "real source download",
+      "status": "passed"
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed"
+    }
+  ],
+  "errors": []
+}

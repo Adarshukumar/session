@@ -1,12 +1,12 @@
 # Mochy Music Web
 
-A responsive React/Next.js rebuild of the [Mochy Music](https://github.com/realidkroo/Mochy-Music) Android interface. This is a hand-built web frontend, **not** Kotlin-to-JavaScript compilation and not a drop-in replacement for the native playback stack.
+A responsive React/Next.js rebuild of the [Mochy Music](https://github.com/realidkroo/Mochy-Music) Android interface. This is a hand-built web frontend, **not** Kotlin-to-JavaScript compilation and not a drop-in replacement for the native Android stack.
 
-The implementation uses local demo content, bundled visual assets, and browser-native interaction patterns. Unsupported native services are identified in the interface instead of being presented as working integrations.
+The app plays original local soundscape fixtures and user-imported media. External music accounts and native-only services are identified as unconfigured rather than simulated as connected.
 
 ## Run
 
-Requirements: Node.js 22.12 or newer and npm.
+Requirements: Node.js 22.12 or newer and npm. Node's built-in SQLite support is used for the local library.
 
 ```sh
 cd mochy-music-web
@@ -23,23 +23,20 @@ npm run build
 npm run start
 ```
 
-No environment variables, account, API key, or external media service are required for the demo.
+No account, API key, or external media service is required. Runtime library data is stored in `.mochy-data/` (ignored by Git). Imported files remain on this server; this is a single-library local deployment, not a multi-user hosted service.
 
 ## Included
 
-- **Home:** animated featured carousel, quick picks, artist and collection shelves, Rewrap entry, and swipe navigation.
-- **Search:** live local filtering, recent searches, mood discovery, and separate song/artist/collection results.
-- **Library:** filtering, search, sorting, list/grid display, liked songs, genre views, and pinned collections.
-- **Collections and artists:** responsive heroes, alternate collection layouts, local track search, selection mode, playback controls, artist biographies, and related content.
-- **Player:** nine presentations, seek/volume controls, queue, simulated synchronized lyrics, favorites, shuffle/repeat, swipe gestures, hold/double-tap actions, Player Studio, and appearance editor.
-- **Settings:** searchable categories, playback/interface preferences, an illustrated Audio Lab editor, storage, device, integration, and native-module explanations.
-- **Profile and stats:** flippable identity card, listening overview, charts, achievements, and settings links.
-- **Recap / Rewrap:** timed stories, chapter navigation, hold-to-share, swipe-to-exit, and downloadable SVG story cards.
-- **Onboarding:** terms, profile setup, interactive gesture guide, and a layered character with independent facial artwork and blinking.
-- **TV:** a separate large-screen navigation model with keyboard-focusable controls and playback chrome.
-- Responsive phone/desktop layouts, reduced-motion support, keyboard shortcuts, loading and not-found states, and locally hosted Inter fonts.
-
-The transport intentionally **simulates progress without producing audio**. See [Web limitations](docs/WEB_LIMITATIONS.md) before treating any control as a real media or account integration.
+- **Real media playback:** audible HTML audio, seek/volume, queue, next/previous, repeat, shuffle, persisted playback position, Media Session controls, and byte-range streaming.
+- **Two-deck Web Audio:** genuine overlapping crossfades, seven-band EQ, effects, dynamics processing, pitch-preserving tempo, and a live analyser.
+- **Video:** synchronized local WebM visuals, 360p/720p selection, fit controls, fullscreen, and Picture in Picture where supported.
+- **Library:** persistent SQLite favorites, playlists and measured history; import audio/video with FFprobe metadata; play uploaded sources; delete imports; clear history; search, sort, and grid/list layouts.
+- **Downloads and sharing:** real source downloads, Web Share/clipboard fallback, and collection ZIP archives containing actual preview media and a disclosure manifest.
+- **Home and discovery:** animated shelves, search across built-in/imported tracks and playlists, artist and collection pages, collection search, selection, and save-as-playlist.
+- **Player:** nine presentations, synchronized timed lyrics (demo catalog text, not transcription), gestures, Player Studio, appearance editor, and mobile transport controls.
+- **Settings:** persisted playback/interface controls, real Audio Lab, measured server storage, accent/font/motion options, route restoration, and explicit integration/device/module limitations.
+- **Profile, Stats, Recap and Rewrap:** persisted display name and real library counts; period-filtered listening totals, rankings, genres, discoveries and sessions derived from recorded history; downloadable SVG story cards with escaped metadata.
+- **Onboarding and TV:** persistent setup, interactive gestures, large-screen library/search/profile views, and directional keyboard focus.
 
 ## Main routes
 
@@ -48,40 +45,39 @@ The transport intentionally **simulates progress without producing audio**. See 
 | `/` | Home |
 | `/search`, `/library` | Discovery and local library |
 | `/collection/[id]`, `/artist/[id]` | Catalog details |
-| `/profile`, `/stats` | Profile and listening statistics |
-| `/recap`, `/rewrap` | Monthly and yearly stories |
+| `/profile`, `/stats` | Profile and measured listening statistics |
+| `/recap`, `/rewrap` | Monthly and yearly local-history stories |
 | `/settings`, `/settings/[section]` | Preferences and Audio Lab |
 | `/onboarding` | Five-step setup |
 | `/tv` | Large-screen experience |
-
-The player is an overlay available from the persistent mini-player. Catalog IDs are defined in `lib/data.ts`.
 
 ## Controls
 
 Outside text fields:
 
-- `Space`: play/pause the demo transport
-- `N`: next song
-- `P`: previous song
-- `M`: mute/unmute the interface volume
-- `L`: like/unlike the current song; when the player is open, toggle lyrics
+- `Space`: play/pause
+- `N`: next song; `P`: previous song
+- `M`: mute/unmute
+- `L`: like/unlike; with the player open, toggle lyrics
 - `F`: open/close the full player
-- `Escape`: close the top sheet/editor or the full player
+- `Escape`: close the top sheet/editor or player
+- Player arrows: seek; `Q`: queue
 
-In the player, drag the artwork horizontally to change songs, double-click it to toggle playback, or hold it to open Player Studio. Stories support arrow keys, Space, and swipe-down exit. TV controls use ordinary keyboard focus, Enter, and the provided playback buttons.
+Sheets trap focus and restore it on close. TV supports directional arrows, Enter, Space, and Backspace. Browser media, clipboard, wake-lock, vibration, fullscreen, and Picture in Picture capabilities remain platform-dependent.
 
-## Project map
+## Local media and provenance
+
+`public/media/` contains reproducible original ambient MP3s and VP8 WebMs generated by `scripts/generate-demo-media.mjs`. Catalog artist names and artwork are interface/demo metadata; the generated soundscapes are not recordings by those artists. Collection ZIPs repeat this disclosure. See `THIRD_PARTY_NOTICES.md` and `public/media/PROVENANCE.md`.
 
 ```text
-app/                    Next.js routes, global metadata, and route styling
-components/             Screens, player, shared media/UI, and client state
-lib/data.ts             Local songs, artists, collections, moods, and demo lyrics
-lib/settings.ts         Settings taxonomy and control metadata
-public/fonts/           Bundled Inter fonts and OFL license
-public/images/          Reused upstream artwork and mascots
+app/api/               Validated library, history, media, storage, and download APIs
+components/            Screens, media management, player, and shared UI
+lib/client/            Two-deck Web Audio engine
+lib/server/            SQLite, FFprobe imports, API validation, and media responses
+lib/contracts.ts       Shared Zod/API contracts
+lib/listening.ts       Shared measured-history summarizer
+scripts/               Reproducible media and production API/browser suites
 ```
-
-Playback and UI state live in `components/player-provider.tsx`; it is deliberately independent of a native media engine. Motion uses `motion/react`, icons use Lucide, and all catalog/artwork rendering is local. There are no runtime calls to a music provider.
 
 ## Verification
 
@@ -89,12 +85,21 @@ Playback and UI state live in `components/player-provider.tsx`; it is deliberate
 npm run typecheck
 npm run lint
 npm run build
+
+# With the production server running on port 3000:
+node scripts/test-api.mjs
+node scripts/test-browser-core.mjs
+node scripts/test-playback-transitions.mjs
+node scripts/test-browser-library.mjs
+node scripts/test-settings-story-responsive.mjs
 ```
 
-The final optimized build also passed **71 production-browser smoke assertions** in two Chromium sessions: 51 desktop interaction checks and 20 TV/mobile/responsive checks, with zero application console or page errors. Coverage included every player style, mobile lyrics and queue, search, Audio Lab, complete onboarding, story SVG export, keyboard controls, TV mode, and layouts at 320px, 390px, 768px, and 1920px. These checks used a temporary local harness and are not yet a committed automated test suite.
+Browser scripts use the installed Chromium package. In the provided sandbox they require `LD_LIBRARY_PATH=/tmp/al2023/lib:/tmp`. Run browser suites sequentially: they intentionally share and exercise the same server-side library. Transition tests initialize their repeat fixture; the Stats test deletes its synthetic history fixture.
 
-## Porting scope and provenance
+Machine-readable results are written to `docs/reports/`. Current committed suites cover API/security/ranges, real playback and video synchronization, two-deck overlap, repeat-one, import/playlist persistence, settings, measured Stats/Recap, collection ZIPs, mobile overflow/controls, TV keyboard operation, and modal accessibility. Native Android builds and physical TV/mobile hardware were not tested.
 
-The source audit used upstream commit `fda4661f166b776db307893437919fc5bcabd277`. The Android repository contains 1,251 Kotlin files; this project recreates representative product surfaces and interaction models rather than claiming that every file or native subsystem was translated.
+## Porting scope
 
-See [the porting notes](docs/PORTING.md), [web limitations](docs/WEB_LIMITATIONS.md), and [third-party notices](THIRD_PARTY_NOTICES.md). The original GPL v3 license text is included in `LICENSE`.
+The source audit used upstream commit `fda4661f166b776db307893437919fc5bcabd277`. This project recreates representative product surfaces and interaction models rather than claiming every native file or subsystem was translated.
+
+See [porting notes](docs/PORTING.md), [web limitations](docs/WEB_LIMITATIONS.md), and [third-party notices](THIRD_PARTY_NOTICES.md). The original GPL v3 license text is included in `LICENSE`.

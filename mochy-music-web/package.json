@@ -8,16 +8,24 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:api": "node scripts/test-api.mjs",
+    "test:browser": "node scripts/test-browser-core.mjs && node scripts/test-playback-transitions.mjs && node scripts/test-browser-library.mjs && node scripts/test-settings-story-responsive.mjs"
   },
   "dependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "fflate": "^0.8.3",
     "lucide-react": "^0.468.0",
     "motion": "^12.34.3",
     "next": "^16.4.6",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@playwright/test": "^1.65.2",
+    "@sparticuz/chromium": "^158.0.0",
     "@types/node": "^22.10.5",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",

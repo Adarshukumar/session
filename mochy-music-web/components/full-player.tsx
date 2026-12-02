@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, ChevronLeft, Expand, Heart, ListMusic, ListVideo, MoreHorizontal, Pause, Play, Repeat, Repeat1, RotateCcw, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, Expand, Heart, ListMusic, ListVideo, LoaderCircle, Maximize, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, RotateCcw, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Artwork } from "./artwork";
 import { MochyLogo } from "./mochy-logo";
 import { usePlayer, type PlayerStyle } from "./player-provider";
@@ -31,25 +31,25 @@ function Transport({ compact = false }: { compact?: boolean }) {
 }
 
 function SongMeta() {
-  const { currentSong, liked, toggleLike, openSongMenu } = usePlayer();
+  const { currentSong, liked, toggleLike, openSongMenu, preferences } = usePlayer();
   return <div className="full-song-meta">
-    <div><span className="source-badge">DEMO SOURCE</span><h2>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
+    <div><span className="source-badge">{currentSong.mediaKind === "local" ? "LOCAL IMPORT" : "ORIGINAL DEMO PREVIEW"}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
     <div className="full-song-actions"><IconButton label={liked.has(currentSong.id) ? "Unlike song" : "Like song"} className={liked.has(currentSong.id) ? "is-liked" : ""} onClick={() => toggleLike()}><Heart size={22} fill={liked.has(currentSong.id) ? "currentColor" : "none"} /></IconButton><IconButton label="Song options" onClick={() => openSongMenu(currentSong.id)}><MoreHorizontal size={22} /></IconButton></div>
   </div>;
 }
 
 function PlayerCover() {
-  const { currentSong, coverStyle, next, previous, togglePlay, setStudioOpen } = usePlayer();
+  const { currentSong, coverStyle, next, previous, togglePlay, setStudioOpen, preferences } = usePlayer();
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearHold = () => { if (holdTimer.current) clearTimeout(holdTimer.current); };
   return <motion.div
     className={`full-player-cover cover--${coverStyle}`}
-    drag="x"
+    drag={preferences.swipeArtwork ? "x" : false}
     dragConstraints={{ left: 0, right: 0 }}
     dragElastic={0.32}
     onDragEnd={(_, info) => { if (info.offset.x < -85 || info.velocity.x < -550) next(); else if (info.offset.x > 85 || info.velocity.x > 550) previous(); }}
     onDoubleClick={togglePlay}
-    onPointerDown={() => { clearHold(); holdTimer.current = setTimeout(() => setStudioOpen(true), 550); }}
+    onPointerDown={() => { clearHold(); if (preferences.holdForStyles) holdTimer.current = setTimeout(() => setStudioOpen(true), 550); }}
     onPointerUp={clearHold}
     onPointerCancel={clearHold}
     onPointerLeave={clearHold}
@@ -57,7 +57,7 @@ function PlayerCover() {
   >
     <Artwork variant={currentSong.cover} title={`${currentSong.album} artwork`} rounded={coverStyle !== "edge"} />
     {coverStyle === "disc" && <span className="disc-hole" />}
-    <span className="cover-gesture-hint">Hold to customize</span>
+    {preferences.holdForStyles && <span className="cover-gesture-hint">Hold to customize</span>}
   </motion.div>;
 }
 
@@ -112,8 +112,8 @@ function QueuePanel() {
 }
 
 function QueueRow({ id, current = false, index }: { id: string; current?: boolean; index?: number }) {
-  const song = getSong(id);
-  const { playSong, queue, isPlaying } = usePlayer();
+  const { playSong, queue, isPlaying, allSongs } = usePlayer();
+  const song = allSongs.find((item) => item.id === id) ?? getSong(id);
   return <button className={`queue-row ${current ? "is-current" : ""}`} onClick={() => playSong(id, queue)}><span className="queue-index">{current ? <PlayingBars active={isPlaying} /> : index}</span><Artwork variant={song.cover} title="" rounded /><span><strong>{song.title}</strong><small>{song.artist}</small></span><Play size={17} /></button>;
 }
 
@@ -184,22 +184,86 @@ function IpodPlayer() {
 function BedsidePlayer({ tiles = false }: { tiles?: boolean }) {
   const { currentSong } = usePlayer();
   const [time, setTime] = useState("--:--");
+  const [date, setDate] = useState("");
   useEffect(() => {
-    const update = () => setTime(new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()));
+    const update = () => {
+      const now = new Date();
+      setTime(new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false }).format(now));
+      setDate(new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(now));
+    };
     update();
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, []);
   return <div className={`bedside-player ${tiles ? "bedside-player--tiles" : ""}`}>
-    <div className="bedside-clock"><span>MOCHY · NIGHT MODE</span><strong>{time}</strong><p>Monday, December 1</p></div>
-    {tiles && <div className="bedside-info-tile"><span>TONIGHT</span><strong>18°</strong><p>Clear skies · Good sleeping weather</p></div>}
+    <div className="bedside-clock"><span>MOCHY · NIGHT MODE</span><strong>{time}</strong><p>{date}</p></div>
+    {tiles && <div className="bedside-info-tile"><span>LOCAL AMBIENCE</span><strong>{currentSong.mediaKind === "local" ? "MY MEDIA" : "OFFLINE"}</strong><p>Clock and playback · no weather service connected</p></div>}
     <div className="bedside-music"><Artwork variant={currentSong.cover} title="" rounded /><SongMeta /><Transport compact /><SeekControl /></div>
   </div>;
 }
 
 function VideoPlayer() {
-  const { currentSong, isPlaying, togglePlay } = usePlayer();
-  return <div className="video-player"><div className="video-canvas"><Artwork variant={currentSong.cover} title="" /><button onClick={togglePlay} aria-label={isPlaying ? "Pause video" : "Play video"}>{isPlaying ? <Pause size={36} fill="currentColor" /> : <Play size={36} fill="currentColor" />}</button><span className="video-demo-label">VIDEO CANVAS · DEMO ARTWORK</span></div><div className="video-controls"><SongMeta /><SeekControl light /><Transport compact /></div></div>;
+  const { currentSong, isPlaying, togglePlay, videoRef, videoQuality, setVideoQuality, videoFit, setVideoFit,
+    videoBuffering, videoError, requestPictureInPicture, seek, progress, setPlayerPage, playerPage, toast } = usePlayer();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => { if (isPlaying) setControlsVisible(false); }, 3500);
+  }, [isPlaying]);
+  useEffect(() => {
+    const start = setTimeout(revealControls, 0);
+    return () => { clearTimeout(start); if (hideTimer.current) clearTimeout(hideTimer.current); };
+  }, [revealControls]);
+  useEffect(() => {
+    let frame = 0;
+    let previous = 0;
+    const draw = (time: number) => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (video && canvas && video.readyState >= 2 && time - previous > 120) {
+        const context = canvas.getContext("2d");
+        if (context) {
+          if (canvas.width !== 160 || canvas.height !== 90) { canvas.width = 160; canvas.height = 90; }
+          try { context.drawImage(video, 0, 0, canvas.width, canvas.height); } catch { /* The frame is not ready. */ }
+        }
+        previous = time;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [videoRef]);
+  const fullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (containerRef.current?.requestFullscreen) await containerRef.current.requestFullscreen();
+      else toast("Fullscreen is not available in this browser");
+    } catch { toast("The browser declined the fullscreen request"); }
+  };
+  return <div className={`video-player ${controlsVisible ? "controls-visible" : "controls-hidden"}`} ref={containerRef} onPointerMove={revealControls} onPointerDown={revealControls}>
+    <div className="video-canvas" onDoubleClick={(event) => {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      seek(progress + (event.clientX - bounds.left < bounds.width / 2 ? -10 : 10));
+    }}>
+      <canvas ref={canvasRef} className="video-ambient" aria-hidden="true" />
+      <video ref={videoRef} className={`video-surface video-fit--${videoFit}`} muted playsInline preload="auto" aria-label={`${currentSong.title} synchronized visual`} onClick={togglePlay} />
+      {!isPlaying && <button className="video-center-play" onClick={togglePlay} aria-label="Play video"><Play size={38} fill="currentColor" /></button>}
+      {videoBuffering && <span className="video-buffering"><LoaderCircle size={20} className="spin" /> Buffering visual</span>}
+      <span className="video-demo-label">{currentSong.mediaKind === "demo" ? "ORIGINAL LOCAL VISUAL · AUDIO SYNC" : "IMPORTED VIDEO · AUDIO SYNC"}</span>
+      {videoError && <span className="video-error" role="alert">{videoError}</span>}
+      <div className="video-utility-controls">
+        <select aria-label="Video quality" value={videoQuality} onChange={(event) => setVideoQuality(event.target.value as typeof videoQuality)}><option value="auto">Auto · {typeof window !== "undefined" && window.innerWidth < 700 ? "360p" : "720p"}</option><option value="360">360p</option><option value="720">720p</option></select>
+        <button onClick={() => setVideoFit(videoFit === "contain" ? "cover" : "contain")} aria-label={`Video fit ${videoFit}`}>{videoFit === "contain" ? "Fit" : "Fill"}</button>
+        <IconButton label="Picture in Picture" onClick={() => void requestPictureInPicture()}><PictureInPicture2 size={19} /></IconButton>
+        <IconButton label="Toggle fullscreen" onClick={() => void fullscreen()}><Maximize size={19} /></IconButton>
+      </div>
+    </div>
+    <div className="video-controls"><SongMeta /><SeekControl light /><Transport compact /><div className="video-pane-controls"><button onClick={() => setPlayerPage(playerPage === "lyrics" ? "cover" : "lyrics")}><ListMusic size={17} />Lyrics</button><button onClick={() => setPlayerPage(playerPage === "queue" ? "cover" : "queue")}><ListVideo size={17} />Queue</button><span>Double-click either side to seek ±10s</span></div></div>
+  </div>;
 }
 
 function ActivePlayerStyle() {

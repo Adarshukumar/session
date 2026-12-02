@@ -5,7 +5,7 @@
   .flagship-layout { gap: 40px; padding-left: 35px; padding-right: 35px; }
   .style-preview { height: 190px; }
   .video-controls { grid-template-columns: 1fr 1fr; }
-  .video-controls .transport { display: none; }
+  .video-controls .transport { display: flex; grid-column: 1 / -1; justify-content: center; }
 }
 
 @media (max-width: 760px) {

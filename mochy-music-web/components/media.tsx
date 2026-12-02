@@ -37,7 +37,7 @@ export function SongRow({ song, index, queueIds, showArtwork = true, showAlbum =
       {showArtwork && <div className="song-row-art"><Artwork variant={song.cover} title="" rounded /><span className="song-row-play">{active && isPlaying ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}</span></div>}
       <span className="song-copy"><strong>{song.title}</strong><span>{song.artist}</span></span>
     </button>
-    {showAlbum && <Link href={`/collection/${song.collectionId}`} className="song-album">{getCollection(song.collectionId).title}</Link>}
+    {showAlbum && (song.mediaKind === "local" ? <span className="song-album">{song.album}</span> : <Link href={`/collection/${song.collectionId}`} className="song-album">{getCollection(song.collectionId).title}</Link>)}
     <span className="song-duration">{formatTime(song.duration)}</span>
     <IconButton label={`${liked.has(song.id) ? "Unlike" : "Like"} ${song.title}`} className={`song-like ${liked.has(song.id) ? "is-liked" : ""}`} onClick={() => toggleLike(song.id)}><Heart size={17} fill={liked.has(song.id) ? "currentColor" : "none"} /></IconButton>
     <IconButton label={`More options for ${song.title}`} onClick={() => openSongMenu(song.id)}><MoreHorizontal size={20} /></IconButton>

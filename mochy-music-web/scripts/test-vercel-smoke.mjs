@@ -138,6 +138,24 @@ try {
     return evidence;
   });
 
+  await check("every Home catalog row returns playable audio bytes", async () => {
+    const songs = catalog.sections.flatMap((section) => section.songs);
+    const failures = [];
+    let checked = 0;
+    for (let offset = 0; offset < songs.length; offset += 5) {
+      await Promise.all(songs.slice(offset, offset + 5).map(async (song) => {
+        try {
+          const response = await fetch(`${base}${song.audioUrl}`, { headers: { Range: "bytes=0-255" }, cache: "no-store", signal: AbortSignal.timeout(45000) });
+          const bytes = await response.arrayBuffer();
+          if (![200, 206].includes(response.status) || bytes.byteLength < 1) failures.push({ id: song.id, title: song.title, provider: song.mediaKind, status: response.status, bytes: bytes.byteLength });
+        } catch (error) { failures.push({ id: song.id, title: song.title, provider: song.mediaKind, error: error instanceof Error ? error.message : String(error) }); }
+        checked += 1;
+      }));
+    }
+    if (failures.length) throw new Error(`${failures.length}/${songs.length} unavailable: ${JSON.stringify(failures.slice(0, 8))}`);
+    return { checked, full: songs.filter((song) => song.playbackType === "full").length, previews: songs.filter((song) => song.playbackType === "preview").length };
+  });
+
   await check("desktop Home renders and plays a real track", async () => {
     const usePlaywrightBrowser = process.env.PLAYWRIGHT_CHROMIUM === "1";
     browser = await playwrightChromium.launch({ ...(usePlaywrightBrowser ? {} : { executablePath: await Chromium.executablePath() }), headless: true, args: [...(usePlaywrightBrowser ? [] : Chromium.args), "--autoplay-policy=no-user-gesture-required"] });

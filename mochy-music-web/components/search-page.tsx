@@ -58,7 +58,9 @@ export function SearchPage() {
   const songs = useMemo(() => {
     const merged = new Map<string, Song>();
     [...localMatches, ...(result?.songs ?? [])].forEach((song) => { if (!merged.has(song.id)) merged.set(song.id, song); });
-    return [...merged.values()].filter((song) => filter === "all" || (filter === "full" ? song.playbackType !== "preview" : song.playbackType === "preview"));
+    return [...merged.values()]
+      .filter((song) => filter === "all" || (filter === "full" ? song.playbackType !== "preview" : song.playbackType === "preview"))
+      .sort((a, b) => Number(b.mediaKind === "apple") - Number(a.mediaKind === "apple"));
   }, [filter, localMatches, result]);
   const warnings = result?.warnings ?? [];
   const browse = homeSections[0]?.songs.slice(0, 10) ?? [];
@@ -73,7 +75,7 @@ export function SearchPage() {
       {error && <MusicNotice retry={() => setAttempt((value) => value + 1)}>{error}</MusicNotice>}
       {warnings.map((warning) => <MusicNotice key={warning}>{warning} Results from the other provider are still shown.</MusicNotice>)}
       {loading && !result ? <MusicLoading label="Searching Audius and Apple…" /> : songs.length ? <div className="studio-track-list search-result-list">{songs.map((song, index) => <SongRow key={song.id} song={song} index={index} queueIds={songs.map((item) => item.id)} showAlbum />)}</div> : !loading && !error ? <EmptyMusic title="No playable matches" body="Try an artist name, a simpler song title, or switch the playback filter. We never replace an empty result with an unrelated demo." action={<button className="studio-primary" onClick={() => { setFilter("all"); setQuery("Electronic"); }}>Browse electronic full tracks</button>} /> : null}
-      {songs.length > 0 && <div className="search-play-all"><button className="studio-primary" onClick={() => playTrack(songs[0], songs)}>Play all {songs.length} results</button><span>Full tracks play first when available.</span></div>}
+      {songs.length > 0 && <div className="search-play-all"><button className="studio-primary" onClick={() => playTrack(songs[0], songs)}>Play all {songs.length} results</button><span>Exact Apple matches appear first; use Full tracks to hear complete songs.</span></div>}
     </section> : <>
       <section className="search-onboarding-grid"><button onClick={() => setQuery("Electronic")}><span>FULL TRACKS</span><h3>Independent & electronic</h3><p>Complete songs streamed from Audius.</p><ArrowUpRight /></button><button onClick={() => setQuery("The Weeknd")}><span>FAMILIAR ARTISTS</span><h3>Mainstream discovery</h3><p>Official Apple previews, clearly labelled.</p><ArrowUpRight /></button><button onClick={() => setQuery("Arijit Singh")}><span>INDIAN VOICES</span><h3>Bollywood & beyond</h3><p>Search artists you actually know.</p><ArrowUpRight /></button></section>
       <section className="music-section"><div className="music-section-heading"><div><span>START LISTENING NOW</span><h2>Trending full tracks</h2><p>No account needed. Press any cover to play.</p></div></div>{catalogLoading && !browse.length ? <MusicLoading /> : <TrackCardGrid songs={browse} ranked />}</section>

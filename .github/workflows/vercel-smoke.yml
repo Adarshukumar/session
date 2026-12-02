@@ -1,6 +1,12 @@
 name: Verify Vercel deployment
 
 on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Public deployment URL to verify
+        required: false
+        default: https://mochy-music.vercel.app
   push:
     branches:
       - arena/81cf6b82-session
@@ -32,7 +38,7 @@ jobs:
       - name: Test public Vercel UI, APIs, imports, and playback
         run: node scripts/test-vercel-smoke.mjs
         env:
-          BASE_URL: https://mochy-music.vercel.app
+          BASE_URL: ${{ inputs.base_url || 'https://mochy-music.vercel.app' }}
           PLAYWRIGHT_CHROMIUM: "1"
       - name: Publish readable check-run results
         if: always()

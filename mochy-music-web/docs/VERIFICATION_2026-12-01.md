@@ -45,4 +45,10 @@ The supplied Nocturne mark is used in the rail, player style studio, public icon
 - Apple results remain 30-second previews or disabled unavailable tracks; Audius results are labelled full tracks. Commercial music-video playback is not integrated.
 - Listener notes are browser-local, not cloud synchronized or posted to providers. Imported media blobs are deliberately excluded from JSON backups.
 - Desktop and 390px Chromium layouts were checked. There is no physical-device, Android or iOS evidence in this work.
-- Production deployment was not performed in this verification run and remains separate from these local production-server checks.
+- Production deployment of this Nocturne commit was not performed and remains separate from these local production-server checks.
+
+## Hosted legacy smoke — not Nocturne deployment acceptance
+
+GitHub Actions run **46934599806** completed successfully with **10/10 checks** against `https://mochy-music.vercel.app`. Its published evidence is in `docs/reports/production/46934599806/`. The run confirmed live Audius/Apple catalog responses, exact provider range streaming, real playback, search, imports, and mobile behavior in the hosted environment.
+
+Inspection of `scripts/test-vercel-smoke.mjs` shows that this workflow targets the previous hosted Mochy interface (`Good to see you`, `.featured-music`, `.mini-player`, and other legacy selectors). It therefore does **not** prove that commit `567baad` or the Nocturne interface is deployed. The live Nocturne Home and hosted-deployment blueprint checkpoints remain open; no Vercel deployment is claimed here.

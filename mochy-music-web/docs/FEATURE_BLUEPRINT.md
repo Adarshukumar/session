@@ -90,7 +90,7 @@ The optimized production build, ESLint and TypeScript pass. Verification against
 - [x] **QA-09** Real lyric response parsing and active-line seek are tested without embedding commercial lyric text in fixtures.
 - [x] **QA-10** Comments, backup restore, Cover Flow keyboard/drag, tabs, and plugin/source actions receive browser checks.
 - [x] **QA-11** The work is committed and pushed only to `arena/81cf6b82-session`.
-- [ ] **QA-12** Production deployment and external checks are reported separately from local checks; no success is claimed before the run exists. **Open:** no hosted production deployment or external production check was performed in this run.
+- [ ] **QA-12** Production deployment and external checks are reported separately from local checks; no success is claimed before the run exists. **Open:** run 46934599806 passed 10/10 against the previous hosted Mochy UI, proving hosted provider connectivity but not Nocturne deployment. No hosted deployment of this Nocturne commit was performed.
 
 ## Explicit native/account boundaries (not fake completions)
 

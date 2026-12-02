@@ -279,6 +279,9 @@ try {
   });
 
   await check("mobile Home, Search, and player fit without horizontal overflow", async () => {
+    const mobileNavigations = [];
+    const navigationListener = (frame) => { if (frame === page.mainFrame()) mobileNavigations.push(frame.url()); };
+    page.on("framenavigated", navigationListener);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.locator(".noct-hero").waitFor({ timeout: 45000 });
@@ -286,15 +289,23 @@ try {
     if (width.content > width.viewport + 1) throw new Error(`Horizontal overflow ${JSON.stringify(width)}`);
     await page.screenshot({ path: new URL("music-home-mobile.png", reportDirectory).pathname, fullPage: true });
     await page.locator(".noct-mobile-nav a[href='/search']").click();
-    await page.getByRole("textbox", { name: "Search music" }).fill(online ? "Arijit Singh" : "Offline");
+    await page.waitForURL("**/search");
+    const mobileInput = page.getByRole("textbox", { name: "Search music" });
+    await mobileInput.waitFor();
+    await page.locator(".noct-search-intro").waitFor();
+    await mobileInput.fill(online ? "Arijit Singh" : "Offline");
+    const queryAfterFill = await mobileInput.inputValue();
+    if (queryAfterFill !== (online ? "Arijit Singh" : "Offline")) throw new Error(`Mobile query changed during fill: ${queryAfterFill}`);
+    let queryAfterFilter = queryAfterFill;
     if (online) {
       await page.getByRole("button", { name: "Apple previews", exact: true }).evaluate((button) => button.click());
+      queryAfterFilter = await mobileInput.inputValue();
       try {
         await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Arijit Singh" }).filter({ hasText: "Apple" }).first().waitFor({ timeout: 45000 });
       } catch (error) {
         await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });
-        const diagnostics = await page.evaluate(() => ({ query: document.querySelector("input[aria-label='Search music']")?.value, results: document.querySelector(".noct-search-filter")?.textContent, notices: [...document.querySelectorAll(".music-notice")].map((node) => node.textContent) }));
-        throw new Error(`${error.message}; mobile search=${JSON.stringify(diagnostics)}`);
+        const diagnostics = await page.evaluate(() => ({ url: location.href, query: document.querySelector("input[aria-label='Search music']")?.value, results: document.querySelector(".noct-search-filter")?.textContent, notices: [...document.querySelectorAll(".music-notice")].map((node) => node.textContent) }));
+        throw new Error(`${error.message}; mobile search=${JSON.stringify({ ...diagnostics, queryAfterFill, queryAfterFilter, mobileNavigations })}`);
       }
     } else await page.locator(".empty-music").waitFor({ timeout: 25000 });
     await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });

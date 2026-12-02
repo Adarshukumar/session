@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
   external-smoke:
@@ -33,6 +34,33 @@ jobs:
         env:
           BASE_URL: https://mochy-music.vercel.app
           PLAYWRIGHT_CHROMIUM: "1"
+      - name: Publish readable check-run results
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f docs/reports/vercel-smoke.json ]; then
+            echo "The test did not produce a JSON report"
+            exit 0
+          fi
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const report = JSON.parse(readFileSync("docs/reports/vercel-smoke.json", "utf8"));
+            const lines = report.results.map((item) => `${item.status === "passed" ? "PASS" : "FAIL"}: ${item.name}${item.error ? ` — ${item.error}` : ""}`);
+            for (const error of report.cleanupErrors) lines.push(`CLEANUP FAIL: ${error}`);
+            writeFileSync("/tmp/vercel-smoke-summary.txt", `${report.passed} passed; ${report.failed} failed\n\n${lines.join("\n")}`);
+            writeFileSync("/tmp/vercel-smoke-conclusion.txt", report.failed ? "failure" : "success");
+          '
+          gh api repos/${{ github.repository }}/check-runs \
+            -f name="Vercel external smoke details" \
+            -f head_sha="${{ github.sha }}" \
+            -f status="completed" \
+            -f conclusion="$(cat /tmp/vercel-smoke-conclusion.txt)" \
+            -f details_url="https://mochy-music.vercel.app" \
+            -f output.title="Public Vercel verification" \
+            -f output.summary="$(cat /tmp/vercel-smoke-summary.txt)" \
+            -f output.text="$(cat docs/reports/vercel-smoke.json)"
       - name: Publish external verification evidence
         if: always()
         uses: actions/upload-artifact@v4

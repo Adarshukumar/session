@@ -17,7 +17,7 @@ export function CollectionPage({ id }: { id: string }) {
   const { allSongs, playTrack, currentSong, isPlaying, togglePlay, toggleShuffle, shuffle, openSongMenu, toast, playNext, playlists, createPlaylist, deletePlaylist } = usePlayer();
   const offline = collections.find((item) => item.id === id);
   const [remote, setRemote] = useState<CollectionDetail | null>(null);
-  const [loading, setLoading] = useState(id.startsWith("apple-collection-") || id.startsWith("youtube-collection-"));
+  const [loading, setLoading] = useState(id.startsWith("apple-collection-") || id.startsWith("deezer-collection-") || id.startsWith("youtube-collection-"));
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -26,7 +26,7 @@ export function CollectionPage({ id }: { id: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!id.startsWith("apple-collection-") && !id.startsWith("youtube-collection-")) return;
+    if (!id.startsWith("apple-collection-") && !id.startsWith("deezer-collection-") && !id.startsWith("youtube-collection-")) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => { setLoading(true); setError("");
     fetch(`/api/music/collection/${encodeURIComponent(id)}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {

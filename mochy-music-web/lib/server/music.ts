@@ -1,5 +1,6 @@
 import type { CatalogResponse, CatalogSection, CollectionDetail, MusicSearchResponse, Song } from "@/lib/data";
-import { searchYouTube, youtubeHome } from "@/lib/server/youtube";
+import { searchYouTube } from "@/lib/server/youtube";
+import { deezerTracks } from "@/lib/server/deezer";
 
 const AUDIUS = "https://api.audius.co/v1";
 const ITUNES = "https://itunes.apple.com";
@@ -183,17 +184,17 @@ export function fallbackSection(): CatalogSection {
 }
 
 export async function getHomeCatalog(): Promise<CatalogResponse> {
+  // Home is a dependable playback surface: full tracks first, then clearly
+  // labelled previews. Experimental YouTube resolution stays out of Home.
   const requests = [
-    { id: "trending", title: "Trending now", subtitle: "Full-length independent music from Audius", run: () => audiusTracks("/tracks/trending?limit=12") },
-    { id: "full-discovery", title: "Full-track discovery", subtitle: "Open catalog · Electronic, hip-hop and more", run: () => audiusTracks(`/tracks/search?query=${encodeURIComponent("electronic")}&limit=10`, 900) },
-    { id: "indian-voices", title: "Indian voices", subtitle: "Arijit Singh and more · Apple 30-second previews", run: () => appleTracks("Arijit Singh", 10) },
+    { id: "trending", title: "Trending full tracks", subtitle: "Play the complete song · Independent music from Audius", run: () => audiusTracks("/tracks/trending?limit=12") },
+    { id: "full-discovery", title: "Keep listening", subtitle: "More full-length electronic discoveries from Audius", run: () => audiusTracks(`/tracks/search?query=${encodeURIComponent("electronic")}&limit=10`, 900) },
+    { id: "indian-voices", title: "Indian voices", subtitle: "Arijit Singh and more · Deezer 30-second previews", run: () => deezerTracks("Arijit Singh", 10, 900) },
+    { id: "punjabi", title: "Punjabi rotation", subtitle: "AP Dhillon and more · Deezer 30-second previews", run: () => deezerTracks("AP Dhillon", 10, 900) },
     { id: "global", title: "Global after dark", subtitle: "The Weeknd and more · Apple 30-second previews", run: () => appleTracks("The Weeknd", 10) },
-    { id: "punjabi", title: "Punjabi rotation", subtitle: "AP Dhillon and more · Apple 30-second previews", run: () => appleTracks("AP Dhillon", 10) },
+    { id: "bollywood", title: "Bollywood favourites", subtitle: "Popular film music · Apple 30-second previews", run: () => appleTracks("Bollywood hits", 10) },
   ];
-  const [settled, youtube] = await Promise.all([
-    Promise.allSettled(requests.map((request) => request.run())),
-    Promise.allSettled([youtubeHome()]).then((results) => results[0]),
-  ]);
+  const settled = await Promise.allSettled(requests.map((request) => request.run()));
   const sections: CatalogSection[] = [];
   const warnings: string[] = [];
   settled.forEach((result, index) => {
@@ -201,33 +202,31 @@ export async function getHomeCatalog(): Promise<CatalogResponse> {
     if (result.status === "fulfilled" && result.value.length) sections.push({ id: request.id, title: request.title, subtitle: request.subtitle, songs: result.value });
     else warnings.push(`${request.title} is temporarily unavailable${result.status === "rejected" ? ` (${result.reason instanceof Error ? result.reason.message : "provider error"})` : ""}.`);
   });
-  if (youtube.status === "fulfilled") {
-    sections.unshift(...youtube.value.sections.map((section) => ({ ...section, subtitle: section.description })));
-    warnings.push(...youtube.value.warnings);
-  } else warnings.push("YouTube Music is temporarily unavailable. Audius, Apple previews, and local playback remain available.");
   if (!sections.length) sections.push(fallbackSection());
   return { sections, warnings, generatedAt: new Date().toISOString() };
 }
 
-export type SearchScope = "all" | "youtube" | "videos" | "audius" | "apple";
+export type SearchScope = "all" | "youtube" | "videos" | "audius" | "deezer" | "apple";
 
 export async function searchMusic(query: string, scope: SearchScope = "all"): Promise<MusicSearchResponse> {
   const normalized = query.trim().slice(0, 120);
-  const [youtube, audius, apple] = await Promise.allSettled([
-    scope === "all" || scope === "youtube" || scope === "videos"
-      ? searchYouTube(normalized, scope === "videos" ? "video" : "song").then((result) => result.songs)
-      : Promise.resolve([]),
+  const [audius, deezer, apple, youtube] = await Promise.allSettled([
     scope === "all" || scope === "audius" ? audiusTracks(`/tracks/search?query=${encodeURIComponent(normalized)}&limit=20`, 120) : Promise.resolve([]),
-    scope === "all" || scope === "apple" ? appleTracks(normalized, 24, 120) : Promise.resolve([]),
+    scope === "all" || scope === "deezer" ? deezerTracks(normalized, 20, 120) : Promise.resolve([]),
+    scope === "all" || scope === "apple" ? appleTracks(normalized, 20, 120) : Promise.resolve([]),
+    // YouTube is opt-in only. Its anti-bot failures must not delay or crowd
+    // out the dependable full-track and preview results in the default search.
+    scope === "youtube" || scope === "videos" ? searchYouTube(normalized, scope === "videos" ? "video" : "song").then((result) => result.songs) : Promise.resolve([]),
   ]);
   const warnings: string[] = [];
-  if (youtube.status === "rejected") warnings.push(`YouTube Music search unavailable: ${youtube.reason instanceof Error ? youtube.reason.message : "provider error"}`);
-  if (audius.status === "rejected") warnings.push(`Audius search unavailable: ${audius.reason instanceof Error ? audius.reason.message : "provider error"}`);
-  if (apple.status === "rejected") warnings.push(`Apple search unavailable: ${apple.reason instanceof Error ? apple.reason.message : "provider error"}`);
+  const providers = [["Audius", audius], ["Deezer", deezer], ["Apple", apple], ["YouTube Music", youtube]] as const;
+  for (const [name, result] of providers) {
+    if (result.status === "rejected") warnings.push(`${name} search unavailable: ${result.reason instanceof Error ? result.reason.message : "provider error"}`);
+  }
   const songs: Song[] = [];
   const seen = new Set<string>();
-  for (const song of [...(youtube.status === "fulfilled" ? youtube.value : []), ...(audius.status === "fulfilled" ? audius.value : []), ...(apple.status === "fulfilled" ? apple.value : [])]) {
-    const key = `${song.title} ${song.artist}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const song of providers.flatMap(([, result]) => result.status === "fulfilled" ? result.value : [])) {
+    const key = `${song.title} ${song.artist}`.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
     if (seen.has(key)) continue;
     seen.add(key);
     songs.push(song);

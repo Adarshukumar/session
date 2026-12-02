@@ -12,7 +12,7 @@
     "test:api": "node scripts/test-api.mjs",
     "test:browser": "node scripts/test-nocturne.mjs && node scripts/test-playback-transitions.mjs",
     "test:lyrics": "node --experimental-strip-types scripts/test-lyrics.mjs",
-    "test:provider": "node --experimental-strip-types scripts/test-youtube.mjs"
+    "test:provider": "node --experimental-strip-types scripts/test-youtube.mjs && node --experimental-strip-types scripts/test-deezer.mjs"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",

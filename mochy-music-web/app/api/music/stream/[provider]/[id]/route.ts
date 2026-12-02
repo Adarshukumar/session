@@ -1,5 +1,6 @@
 import { applePreviewUrl, audiusStreamSources } from "@/lib/server/music";
 import { youtubeStream } from "@/lib/server/youtube";
+import { deezerPreviewUrl, deezerStreamHeaders } from "@/lib/server/deezer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,11 @@ async function stream(request: Request, provider: string, id: string) {
     if (provider === "audius") {
       if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) return new Response("Invalid Audius track ID", { status: 400 });
       sources = await audiusStreamSources(id);
-    } else if (provider === "apple") sources = [await applePreviewUrl(id)];
+    } else if (provider === "deezer") {
+      sources = [await deezerPreviewUrl(id)];
+      providerHeaders = deezerStreamHeaders();
+    }
+    else if (provider === "apple") sources = [await applePreviewUrl(id)];
     else if (provider === "youtube") {
       const kind = new URL(request.url).searchParams.get("kind") === "video" ? "video" : "audio";
       const quality = Number(new URL(request.url).searchParams.get("quality"));

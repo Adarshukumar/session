@@ -9,9 +9,10 @@ export async function GET() {
       rangeStreaming: true, downloads: true, webAudio: true, mediaSession: true,
     },
     catalog: {
-      youtubeMusic: { configured: true, playback: "provider-permitted full tracks and videos", source: "YouTube Music / InnerTube catalog with same-origin media resolution", video: true, albums: true, accountFeatures: false },
-      audius: { configured: true, playback: "full", source: "Open Audio Protocol tracks marked streamable by Audius" },
-      apple: { configured: true, playback: "preview", durationSeconds: 30, source: "Official iTunes Search API previews" },
+      youtubeMusic: { configured: true, default: false, playback: "experimental opt-in search only; not used on Home", source: "YouTube Music / InnerTube catalog with same-origin media resolution", video: true, albums: true, accountFeatures: false },
+      audius: { configured: true, default: true, playback: "full", source: "Open Audio Protocol tracks marked streamable by Audius" },
+      deezer: { configured: true, default: true, playback: "preview", durationSeconds: 30, source: "Deezer public track API previews" },
+      apple: { configured: true, default: true, playback: "preview", durationSeconds: 30, source: "Official iTunes Search API previews" },
       commercialSubstitutions: false,
       serverPersistence: "SQLite and imports use the runtime filesystem; Vercel storage is ephemeral, not cloud sync",
     },

@@ -29,7 +29,7 @@ export type Song = {
   plays?: string;
   audioUrl: string;
   videoUrl?: string;
-  mediaKind: "demo" | "local" | "youtube" | "audius" | "apple";
+  mediaKind: "demo" | "local" | "youtube" | "audius" | "deezer" | "apple";
   mimeType?: string;
   artworkUrl?: string;
   playbackType?: "full" | "preview" | "unavailable";

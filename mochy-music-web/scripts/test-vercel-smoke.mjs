@@ -100,9 +100,9 @@ try {
     const html = await response.text();
     if (!response.ok || !html.includes("Adu") || !html.includes("noct-app")) throw new Error(`Unexpected UI response ${response.status}`);
     const capabilities = (await api("/api/capabilities")).body;
-    if (!capabilities.catalog?.youtubeMusic?.configured || !capabilities.catalog?.audius?.configured || capabilities.catalog?.apple?.durationSeconds !== 30 || capabilities.catalog?.commercialSubstitutions !== false) throw new Error("Music source contract is missing");
+    if (capabilities.catalog?.youtubeMusic?.default !== false || capabilities.catalog?.audius?.default !== true || capabilities.catalog?.deezer?.durationSeconds !== 30 || capabilities.catalog?.apple?.durationSeconds !== 30 || capabilities.catalog?.commercialSubstitutions !== false) throw new Error("Dependable music source contract is missing");
     snapshot = (await api("/api/state")).body;
-    return { status: response.status, buildRevision: capabilities.buildRevision, sources: ["youtube", "audius", "apple"] };
+    return { status: response.status, buildRevision: capabilities.buildRevision, sources: ["audius", "deezer", "apple", "youtube-opt-in"] };
   });
 
   await check(online ? "live home catalog has full tracks and honest previews" : "provider outage returns honest offline catalog", async () => {
@@ -110,9 +110,12 @@ try {
     const songs = catalog.sections.flatMap((section) => section.songs);
     if (!songs.length) throw new Error("Catalog is empty");
     if (online) {
-      if (!songs.some((song) => song.mediaKind === "youtube" && song.playbackType === "full" && song.duration > 30)) throw new Error("No full-length YouTube Music tracks");
+      if (songs.some((song) => song.mediaKind === "youtube")) throw new Error("Experimental YouTube tracks leaked into Home");
       if (!songs.some((song) => song.mediaKind === "audius" && song.playbackType === "full" && song.duration > 30)) throw new Error("No full-length Audius tracks");
+      if (!songs.some((song) => song.mediaKind === "deezer" && song.playbackType === "preview" && song.duration === 30)) throw new Error("No labelled Deezer previews");
       if (!songs.some((song) => song.mediaKind === "apple" && song.playbackType === "preview" && song.duration === 30)) throw new Error("No labelled Apple previews");
+      const providers = catalog.sections.map((section) => section.songs[0]?.mediaKind);
+      if (providers.slice(0, 2).some((provider) => provider !== "audius") || providers.indexOf("deezer") < 2 || providers.indexOf("apple") < providers.indexOf("deezer")) throw new Error(`Wrong Home provider order: ${providers.join(",")}`);
     } else if (!catalog.sections.some((section) => section.id === "offline") || !catalog.warnings.length) throw new Error("Offline fallback did not disclose provider failures");
     for (const song of songs) if (!song.audioUrl || !song.sourceLabel || !song.id) throw new Error(`Incomplete track contract: ${song.id}`);
     return { sections: catalog.sections.length, tracks: songs.length, full: songs.filter((song) => song.playbackType === "full").length, previews: songs.filter((song) => song.playbackType === "preview").length, warnings: catalog.warnings };
@@ -130,49 +133,37 @@ try {
     return { results: result.songs.length, warnings: result.warnings };
   });
 
-  await check(online ? "Audius and Apple streams return exact range bytes" : "offline media returns exact range bytes", async () => {
+  await check(online ? "Audius, Deezer, and Apple streams return exact range bytes" : "offline media returns exact range bytes", async () => {
     const songs = catalog.sections.flatMap((section) => section.songs);
-    const targets = online ? [songs.find((song) => song.mediaKind === "audius"), songs.find((song) => song.mediaKind === "apple")].filter(Boolean) : [{ audioUrl: "/api/media/ambient-1.mp3", mediaKind: "demo" }];
+    const targets = online ? [songs.find((song) => song.mediaKind === "audius"), songs.find((song) => song.mediaKind === "deezer"), songs.find((song) => song.mediaKind === "apple")].filter(Boolean) : [{ audioUrl: "/api/media/ambient-1.mp3", mediaKind: "demo" }];
     const evidence = [];
     for (const song of targets) {
-      const response = await fetch(`${base}${song.audioUrl}`, { headers: { Range: "bytes=0-1023" }, cache: "no-store" });
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (response.status !== 206 || bytes.length !== 1024) throw new Error(`${song.mediaKind}: status=${response.status}, bytes=${bytes.length}`);
-      if (song.mediaKind === "demo" && !bytes.equals(fixture.subarray(0, 1024))) throw new Error("Offline bytes differ from fixture");
-      evidence.push({ provider: song.mediaKind, status: response.status, bytes: bytes.length, contentRange: response.headers.get("content-range"), type: response.headers.get("content-type") });
+      const ranges = [{ position: "start", value: "bytes=0-1023" }];
+      if (song.mediaKind !== "demo") ranges.push({ position: "middle-probe", value: "bytes=100000-100255" });
+      for (const range of ranges) {
+        const response = await fetch(`${base}${song.audioUrl}`, { headers: { Range: range.value }, cache: "no-store", signal: AbortSignal.timeout(60000) });
+        const bytes = Buffer.from(await response.arrayBuffer());
+        const expected = range.position === "start" ? 1024 : song.mediaKind === "demo" ? 1024 : 256;
+        if (response.status !== 206 || bytes.length !== expected) throw new Error(`${song.mediaKind} ${range.position}: status=${response.status}, bytes=${bytes.length}`);
+        if (song.mediaKind === "demo" && !bytes.equals(fixture.subarray(0, 1024))) throw new Error("Offline bytes differ from fixture");
+        const contentRange = response.headers.get("content-range");
+        evidence.push({ provider: song.mediaKind, position: range.position, status: response.status, bytes: bytes.length, contentRange, type: response.headers.get("content-type") });
+        if (range.position === "middle-probe") {
+          const total = Number(/^bytes \d+-\d+\/(\d+)$/.exec(contentRange ?? "")?.[1]);
+          if (!Number.isSafeInteger(total) || total <= 100256) throw new Error(`${song.mediaKind}: missing seekable media length (${contentRange ?? "none"})`);
+          ranges.push({ position: "end", value: `bytes=${total - 256}-${total - 1}` });
+        }
+        if (range.position === "end" && bytes.length !== 256) throw new Error(`${song.mediaKind} end: expected 256 bytes, got ${bytes.length}`);
+      }
+      if (song.mediaKind === "deezer") {
+        const collection = (await api(`/api/music/collection/${song.collectionId}`)).body;
+        if (!collection.songs?.length || collection.songs.some((item) => item.mediaKind !== "deezer" || item.playbackType !== "preview")) throw new Error("Deezer collection did not preserve playable preview metadata");
+        evidence.push({ provider: "deezer-collection", title: collection.title, previews: collection.songs.length });
+      }
     }
     return evidence;
   });
 
-  if (online) await check("YouTube audio, synchronized visual, and artwork return real provider bytes", async () => {
-    const songs = catalog.sections.flatMap((section) => section.songs);
-    const song = songs.find((item) => item.mediaKind === "youtube" && item.videoUrl && item.sourceLabel.includes("official video")) ?? songs.find((item) => item.mediaKind === "youtube" && item.videoUrl);
-    if (!song?.videoUrl || !song.artworkUrl) throw new Error("No YouTube music video with artwork in Home");
-    const targets = [[song.audioUrl, "audio"], [song.videoUrl, "video"], [song.artworkUrl, "image"]];
-    const evidence = [];
-    for (const [path, kind] of targets) {
-      const ranges = [{ position: "start", value: "bytes=0-255" }];
-      for (const range of ranges) {
-        const response = await fetch(`${base}${path}`, { headers: { Range: range.value }, cache: "no-store", signal: AbortSignal.timeout(60000) });
-        if (!response.ok) throw new Error(`${kind} ${range.position}: ${response.status} ${(await response.text()).slice(0, 400)}`);
-        const reader = response.body?.getReader();
-        const first = reader ? await reader.read() : { value: new Uint8Array(await response.arrayBuffer()) };
-        await reader?.cancel();
-        const bytes = first.value?.byteLength ?? 0;
-        const type = response.headers.get("content-type") ?? "";
-        const contentRange = response.headers.get("content-range");
-        if (!bytes || !type.startsWith(`${kind}/`) || (kind !== "image" && response.status !== 206)) throw new Error(`${kind} ${range.position}: status=${response.status}, bytes=${bytes}, type=${type}`);
-        evidence.push({ kind, position: range.position, status: response.status, bytes, type, contentRange });
-        if (range.position === "start" && kind !== "image") {
-          const total = Number(/^bytes \d+-\d+\/(\d+)$/.exec(contentRange ?? "")?.[1]);
-          if (!Number.isSafeInteger(total) || total <= 512) throw new Error(`${kind}: missing seekable media length (${contentRange ?? "none"})`);
-          const middle = Math.floor(total / 2);
-          ranges.push({ position: "middle", value: `bytes=${middle}-${Math.min(middle + 255, total - 1)}` }, { position: "end", value: `bytes=${total - 256}-${total - 1}` });
-        }
-      }
-    }
-    return { id: song.id, title: song.title, evidence };
-  });
 
   await check("every Home catalog row returns playable audio bytes", async () => {
     const songs = catalog.sections.flatMap((section) => section.songs);
@@ -213,6 +204,22 @@ try {
     await page.waitForFunction(() => document.querySelector("audio[data-active='true']")?.paused);
     return { cards, audio: state };
   });
+
+  if (online) await check("Search UI plays a real Deezer preview", async () => {
+    await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("textbox", { name: "Search music" }).fill("Arijit Singh");
+    await page.getByRole("button", { name: "Deezer previews", exact: true }).click();
+    const row = page.locator(".noct-search-track-list .song-row").filter({ hasText: "Deezer" }).first();
+    await row.waitFor({ timeout: 45000 });
+    const title = await row.locator(".song-main strong").textContent();
+    await row.locator(".song-main").click();
+    await waitForPlayback("/api/music/stream/deezer/");
+    const state = await audioState();
+    if (state.duration > 31 || state.duration < 20) throw new Error(`Deezer preview duration was ${state.duration}`);
+    await page.locator(".noct-player-dock").getByRole("button", { name: "Pause", exact: true }).click();
+    return { title, audio: state };
+  });
+
 
   await check(online ? "Search UI plays the actual Apple preview" : "Search UI presents an honest offline empty state", async () => {
     await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
@@ -298,10 +305,10 @@ try {
     if (queryAfterFill !== (online ? "Arijit Singh" : "Offline")) throw new Error(`Mobile query changed during fill: ${queryAfterFill}`);
     let queryAfterFilter = queryAfterFill;
     if (online) {
-      await page.getByRole("button", { name: "Apple previews", exact: true }).evaluate((button) => button.click());
+      await page.getByRole("button", { name: "Deezer previews", exact: true }).evaluate((button) => button.click());
       queryAfterFilter = await mobileInput.inputValue();
       try {
-        await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Arijit Singh" }).filter({ hasText: "Apple" }).first().waitFor({ timeout: 45000 });
+        await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Deezer" }).first().waitFor({ timeout: 45000 });
       } catch (error) {
         await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });
         const diagnostics = await page.evaluate(() => ({ url: location.href, query: document.querySelector("input[aria-label='Search music']")?.value, results: document.querySelector(".noct-search-filter")?.textContent, notices: [...document.querySelectorAll(".music-notice")].map((node) => node.textContent) }));

@@ -1,6 +1,6 @@
 import { chromium as playwrightChromium } from "@playwright/test";
 import Chromium from "@sparticuz/chromium";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 
 const base = (process.env.BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const online = process.env.MUSIC_TEST_MODE !== "offline";
@@ -90,6 +90,11 @@ async function removeSmokeImports() {
 }
 
 try {
+  await mkdir(reportDirectory, { recursive: true });
+  // A failed browser step must never publish an image left by an earlier local/offline run.
+  for (const name of await readdir(reportDirectory)) {
+    if (/^music-(home-desktop|home-mobile|search-desktop|search-mobile)\.png$/.test(name)) await unlink(new URL(name, reportDirectory));
+  }
   await check("public redesigned UI and source capabilities", async () => {
     const response = await fetch(`${base}/`, { cache: "no-store" });
     const html = await response.text();
@@ -97,7 +102,7 @@ try {
     const capabilities = (await api("/api/capabilities")).body;
     if (!capabilities.catalog?.youtubeMusic?.configured || !capabilities.catalog?.audius?.configured || capabilities.catalog?.apple?.durationSeconds !== 30 || capabilities.catalog?.commercialSubstitutions !== false) throw new Error("Music source contract is missing");
     snapshot = (await api("/api/state")).body;
-    return { status: response.status, sources: ["youtube", "audius", "apple"] };
+    return { status: response.status, buildRevision: capabilities.buildRevision, sources: ["youtube", "audius", "apple"] };
   });
 
   await check(online ? "live home catalog has full tracks and honest previews" : "provider outage returns honest offline catalog", async () => {
@@ -284,7 +289,13 @@ try {
     await page.getByRole("textbox", { name: "Search music" }).fill(online ? "Arijit Singh" : "Offline");
     if (online) {
       await page.getByRole("button", { name: "Apple previews", exact: true }).evaluate((button) => button.click());
-      await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Apple" }).first().waitFor({ timeout: 45000 });
+      try {
+        await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Arijit Singh" }).filter({ hasText: "Apple" }).first().waitFor({ timeout: 45000 });
+      } catch (error) {
+        await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });
+        const diagnostics = await page.evaluate(() => ({ query: document.querySelector("input[aria-label='Search music']")?.value, results: document.querySelector(".noct-search-filter")?.textContent, notices: [...document.querySelectorAll(".music-notice")].map((node) => node.textContent) }));
+        throw new Error(`${error.message}; mobile search=${JSON.stringify(diagnostics)}`);
+      }
     } else await page.locator(".empty-music").waitFor({ timeout: 25000 });
     await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });
     await page.locator(".noct-dock-open").click();

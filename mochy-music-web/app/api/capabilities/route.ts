@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 export async function GET() {
   return NextResponse.json({
+    buildRevision: process.env.MOCHY_BUILD_REVISION || "local",
     local: {
       persistentLibrary: true, imports: true, audioPlayback: true, videoPlayback: true,
       rangeStreaming: true, downloads: true, webAudio: true, mediaSession: true,

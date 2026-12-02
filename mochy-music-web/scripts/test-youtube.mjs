@@ -78,17 +78,24 @@ await assert.rejects(() => youtubeVideoFormat({ getStreamingData: async () => { 
 console.log("PASS YouTube VISIONOS quality labels, muted visual selection, 360p fallback, and non-format error propagation");
 
 const clientWalk = [];
+const tokenBindings = [];
 const resolved = await resolveYoutubeFormat({
+  session: { context: { client: { visitorData: "fixture-visitor" } } },
   getStreamingData: async (id, options) => {
     clientWalk.push(options.client);
     if (options.client === "VISIONOS") throw new Error("Streaming data not available");
+    assert.equal(options.po_token, "token-fixture-visitor");
     return { url: "https://rr1.googlevideo.com/fixture" };
   },
-}, "dQw4w9WgXcQ", "audio", 720);
-assert.equal(resolved.url, "https://rr1.googlevideo.com/fixture");
+}, "dQw4w9WgXcQ", "audio", 720, async (binding) => {
+  tokenBindings.push(binding);
+  return `token-${binding}`;
+});
+assert.equal(new URL(resolved.url).searchParams.get("pot"), "token-dQw4w9WgXcQ");
 assert.deepEqual(clientWalk, ["VISIONOS", "YTMUSIC"]);
+assert.deepEqual(tokenBindings, ["fixture-visitor", "dQw4w9WgXcQ"]);
 assert.equal(resolved.client, "YTMUSIC");
-console.log("PASS Mochy-compatible VISIONOS-first client walk falls through unavailable stream responses");
+console.log("PASS Mochy-compatible VISIONOS-first walk and separate visitor/video WebPO token bindings");
 
 const nativeRequests = [];
 const nativeFetch = createYoutubeFetch(async (input, init) => {

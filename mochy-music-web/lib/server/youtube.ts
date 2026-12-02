@@ -339,26 +339,44 @@ export function normalizeYoutubeAlbum(album: YTMusic.Album, browseId: string) {
 type StreamClient = "VISIONOS" | "YTMUSIC" | "WEB" | "WEB_CREATOR" | "ANDROID_VR" | "TV_EMBEDDED" | "TV" | "YTSTUDIO_ANDROID";
 const streamClients: StreamClient[] = ["VISIONOS", "YTMUSIC", "WEB", "WEB_CREATOR", "ANDROID_VR", "TV_EMBEDDED", "TV", "YTSTUDIO_ANDROID"];
 
-export async function youtubeVideoFormat(youtube: Innertube, id: string, quality: number, client: StreamClient = "VISIONOS") {
+export async function youtubeVideoFormat(youtube: Innertube, id: string, quality: number, client: StreamClient = "VISIONOS", poToken?: string) {
   const normalizedQuality = quality === 360 ? 360 : 720;
+  const token = poToken ? { po_token: poToken } : {};
   try {
     // The visual element is muted and synchronized to Adu's independent audible stream.
-    return await youtube.getStreamingData(id, { type: "video", format: "mp4", quality: `${normalizedQuality}p`, client });
+    return await youtube.getStreamingData(id, { type: "video", format: "mp4", quality: `${normalizedQuality}p`, client, ...token });
   } catch (error) {
     if (normalizedQuality !== 720 || !(error instanceof Error && /No matching formats/i.test(error.message))) throw error;
-    return youtube.getStreamingData(id, { type: "video", format: "mp4", quality: "360p", client });
+    return youtube.getStreamingData(id, { type: "video", format: "mp4", quality: "360p", client, ...token });
   }
 }
 
-export async function resolveYoutubeFormat(youtube: Innertube, id: string, kind: StreamKind, quality: number) {
+type MintPoToken = (contentBinding: string) => Promise<string>;
+const webPoTokenClients = new Set<StreamClient>(["YTMUSIC", "WEB", "TV_EMBEDDED", "TV"]);
+async function mintWebPoToken(contentBinding: string) {
+  const { mintYoutubePoToken } = await import("./youtube-po-token");
+  return mintYoutubePoToken(contentBinding);
+}
+
+export async function resolveYoutubeFormat(youtube: Innertube, id: string, kind: StreamKind, quality: number, mintPoToken: MintPoToken = mintWebPoToken) {
   const failures: string[] = [];
-  // This mirrors Mochy's working native order: VISIONOS first, then web and device fallbacks.
+  // This mirrors Mochy's working native order: VISIONOS first, then token-capable web and device fallbacks.
   for (const client of streamClients) {
     try {
+      const usesWebPoToken = webPoTokenClients.has(client);
+      const visitorData = youtube.session.context.client.visitorData;
+      if (usesWebPoToken && !visitorData) throw new Error("no visitor ID for WebPO player token");
+      // Mochy binds the player token to the guest session and the media token to this video.
+      const playerPoToken = usesWebPoToken ? await mintPoToken(visitorData as string) : undefined;
       const format = kind === "audio"
-        ? await youtube.getStreamingData(id, { type: "audio", format: "mp4", quality: "best", client })
-        : await youtubeVideoFormat(youtube, id, quality, client);
-      if (format.url) return { url: format.url, client };
+        ? await youtube.getStreamingData(id, { type: "audio", format: "mp4", quality: "best", client, ...(playerPoToken ? { po_token: playerPoToken } : {}) })
+        : await youtubeVideoFormat(youtube, id, quality, client, playerPoToken);
+      if (format.url) {
+        if (!usesWebPoToken) return { url: format.url, client };
+        const mediaUrl = new URL(format.url);
+        mediaUrl.searchParams.set("pot", await mintPoToken(id));
+        return { url: mediaUrl.toString(), client };
+      }
       failures.push(`${client}: no media URL`);
     } catch (error) {
       failures.push(`${client}: ${error instanceof Error ? error.message.slice(0, 100) : "stream unavailable"}`);

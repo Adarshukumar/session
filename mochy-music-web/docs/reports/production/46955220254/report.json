@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-02T19:51:27.302Z",
+  "base": "https://mochy-music.vercel.app",
+  "mode": "live-providers",
+  "passed": 3,
+  "failed": 7,
+  "results": [
+    {
+      "name": "public redesigned UI and source capabilities",
+      "status": "failed",
+      "error": "Unexpected UI response 200"
+    },
+    {
+      "name": "live home catalog has full tracks and honest previews",
+      "status": "passed",
+      "detail": {
+        "sections": 8,
+        "tracks": 81,
+        "full": 52,
+        "previews": 29,
+        "warnings": []
+      }
+    },
+    {
+      "name": "live search finds Blinding Lights by The Weeknd",
+      "status": "failed",
+      "error": "Expected Apple match missing; got 43 results"
+    },
+    {
+      "name": "Audius and Apple streams return exact range bytes",
+      "status": "passed",
+      "detail": [
+        {
+          "provider": "audius",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/11953218",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "apple",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/974934",
+          "type": "audio/x-m4p"
+        }
+      ]
+    },
+    {
+      "name": "every Home catalog row returns playable audio bytes",
+      "status": "failed",
+      "error": "33/81 unavailable: [{\"id\":\"youtube:IHFbmRvvlBA\",\"title\":\"Top Hits Music Radio Mix\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:msFM-_wEJNA\",\"title\":\"Playlist Of Todays Top HIts\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:XJMDWw5Jp9M\",\"title\":\"Top Hits Radio\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:OsfAnsMY21M\",\"title\":\"Levitating\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:ic3fHHK86jY\",\"title\":\"Playlist Of Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:6DLAY182o8U\",\"title\":\"Best Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:BshT9PRqvvc\",\"title\":\"Top 10 Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28},{\"id\":\"youtube:aOq66QJIwOA\",\"title\":\"Music Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":28}]"
+    },
+    {
+      "name": "desktop Home renders and plays a real track",
+      "status": "failed",
+      "error": "locator.waitFor: Timeout 45000ms exceeded.\nCall log:\n  - waiting for locator('.featured-music') to be visible\n"
+    },
+    {
+      "name": "Search UI plays the actual Apple preview",
+      "status": "failed",
+      "error": "locator.waitFor: Timeout 45000ms exceeded.\nCall log:\n  - waiting for locator('.search-result-list .song-row').filter({ hasText: 'Blinding Lights' }).filter({ hasText: 'The Weeknd' }).filter({ hasText: 'Apple' }).first() to be visible\n"
+    },
+    {
+      "name": "seeking, likes, playlists, import, and imported playback",
+      "status": "failed",
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('.mini-open')\n"
+    },
+    {
+      "name": "mobile Home, Search, and player fit without horizontal overflow",
+      "status": "failed",
+      "error": "locator.waitFor: Timeout 45000ms exceeded.\nCall log:\n  - waiting for locator('.featured-music') to be visible\n"
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed",
+      "detail": {
+        "networkWarnings": []
+      }
+    }
+  ],
+  "cleanupErrors": [],
+  "cleanupWarnings": []
+}

@@ -118,7 +118,22 @@ assert.equal(playerRequest.headers.get("x-goog-visitor-id"), "native-visitor");
 assert.equal(playerRequest.headers.get("origin"), null);
 assert.equal(playerRequest.headers.get("referer"), null);
 assert.equal(playerRequest.headers.get("x-origin"), null);
-console.log("PASS native VISIONOS context, visitor ID, headers, and playback payload match the Android client");
+await nativeFetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&alt=json", {
+  method: "POST",
+  body: JSON.stringify({ context: { client: { clientName: "WEB_REMIX", hl: "en", gl: "US", visitorData: "web-visitor", browserName: "Chrome" } }, videoId: "dQw4w9WgXcQ", playbackContext: { contentPlaybackContext: { signatureTimestamp: 456, lactMilliseconds: "-1" } } }),
+});
+const remixRequest = nativeRequests[2];
+const remixBody = JSON.parse(remixRequest.body);
+assert.equal(new URL(remixRequest.url).origin, "https://music.youtube.com");
+assert.equal(remixBody.context.client.clientVersion, "1.20260707.12.00");
+assert.equal(remixBody.context.client.visitorData, "web-visitor");
+assert.equal(remixBody.context.client.browserName, undefined);
+assert.deepEqual(remixBody.playbackContext, { contentPlaybackContext: { signatureTimestamp: 456, html5Preference: "HTML5_PREF_WANTS" } });
+assert.equal(remixRequest.headers.get("x-youtube-client-name"), "67");
+assert.equal(remixRequest.headers.get("x-origin"), "https://music.youtube.com");
+assert.equal(remixRequest.headers.get("referer"), "https://music.youtube.com/");
+assert.equal(remixRequest.headers.get("origin"), null);
+console.log("PASS native VISIONOS and current WEB_REMIX contexts, visitors, endpoints, headers, and playback payloads match the Android client");
 
 const refusedFetch = createYoutubeFetch(async (input) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);

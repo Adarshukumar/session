@@ -12,71 +12,137 @@ const VISION_OS_CLIENT = {
   clientName: "VISIONOS",
   clientVersion: "1.04",
   clientId: "101",
-  clientScreen: "WATCH",
-  platform: "MOBILE",
-  osName: "visionOS",
-  osVersion: "26.6.0.23O770",
-  deviceMake: "Apple",
-  deviceModel: "RealityDevice17,1",
   userAgent: "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)",
 } as const;
 const WEB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
+const MUSIC_ORIGIN = "https://music.youtube.com";
+
+type PlayerProfile = {
+  clientName: string;
+  clientVersion: string;
+  clientId: string;
+  userAgent: string;
+  apiOrigin: string;
+  apiFormatVersion?: string;
+  native?: boolean;
+  signatureTimestamp?: boolean;
+  embedded?: boolean;
+  context?: Record<string, unknown>;
+};
+
+const PLAYER_PROFILES: Record<string, PlayerProfile> = {
+  VISIONOS: {
+    ...VISION_OS_CLIENT,
+    apiOrigin: "https://www.youtube.com",
+    apiFormatVersion: "2",
+    native: true,
+    context: {
+      clientScreen: "WATCH",
+      platform: "MOBILE",
+      osName: "visionOS",
+      osVersion: "26.6.0.23O770",
+      deviceMake: "Apple",
+      deviceModel: "RealityDevice17,1",
+      utcOffsetMinutes: 0,
+    },
+  },
+  WEB_REMIX: {
+    clientName: "WEB_REMIX", clientVersion: "1.20260707.12.00", clientId: "67", userAgent: WEB_USER_AGENT,
+    apiOrigin: MUSIC_ORIGIN, signatureTimestamp: true,
+  },
+  WEB: {
+    clientName: "WEB", clientVersion: "2.20260708.00.00", clientId: "1", userAgent: WEB_USER_AGENT,
+    apiOrigin: MUSIC_ORIGIN, signatureTimestamp: true,
+  },
+  WEB_CREATOR: {
+    clientName: "WEB_CREATOR", clientVersion: "1.20260708.06.00", clientId: "62", userAgent: WEB_USER_AGENT,
+    apiOrigin: MUSIC_ORIGIN, signatureTimestamp: true,
+  },
+  ANDROID_VR: {
+    clientName: "ANDROID_VR", clientVersion: "1.65.10", clientId: "28",
+    userAgent: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+    apiOrigin: MUSIC_ORIGIN,
+    context: {
+      osName: "Android", osVersion: "12L", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: "32",
+    },
+  },
+  TVHTML5_SIMPLY_EMBEDDED_PLAYER: {
+    clientName: "TVHTML5_SIMPLY_EMBEDDED_PLAYER", clientVersion: "2.0", clientId: "85",
+    userAgent: "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15",
+    apiOrigin: MUSIC_ORIGIN, signatureTimestamp: true, embedded: true,
+  },
+  TVHTML5: {
+    clientName: "TVHTML5", clientVersion: "7.20260707.07.00", clientId: "7",
+    userAgent: "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15",
+    apiOrigin: MUSIC_ORIGIN, signatureTimestamp: true,
+  },
+  ANDROID_CREATOR: {
+    clientName: "ANDROID_CREATOR", clientVersion: "25.03.101", clientId: "14",
+    userAgent: "com.google.android.apps.youtube.creator/25.03.101 (Linux; U; Android 15; en_US; Pixel 9 Pro Fold; Build/AP3A.241005.015.A2; Cronet/132.0.6779.0)",
+    apiOrigin: MUSIC_ORIGIN, signatureTimestamp: true,
+    context: {
+      osName: "Android", osVersion: "15", deviceMake: "Google", deviceModel: "Pixel 9 Pro Fold", androidSdkVersion: "35",
+    },
+  },
+};
 
 type PlayerPayload = {
-  context?: { client?: Record<string, unknown>; user?: Record<string, unknown> };
+  context?: { client?: Record<string, unknown>; user?: Record<string, unknown>; thirdParty?: unknown };
   playbackContext?: unknown;
+  videoId?: unknown;
   [key: string]: unknown;
 };
 
-function nativeVisionContext(original: Record<string, unknown> | undefined, visitorData?: string) {
+function playerContext(profile: PlayerProfile, original: Record<string, unknown> | undefined, visitorData?: string, videoId?: string) {
   return {
     client: {
       hl: typeof original?.hl === "string" ? original.hl : "en",
       gl: typeof original?.gl === "string" ? original.gl : "US",
-      clientName: VISION_OS_CLIENT.clientName,
-      clientVersion: VISION_OS_CLIENT.clientVersion,
-      clientScreen: VISION_OS_CLIENT.clientScreen,
-      platform: VISION_OS_CLIENT.platform,
-      osName: VISION_OS_CLIENT.osName,
-      osVersion: VISION_OS_CLIENT.osVersion,
-      deviceMake: VISION_OS_CLIENT.deviceMake,
-      deviceModel: VISION_OS_CLIENT.deviceModel,
-      utcOffsetMinutes: 0,
+      ...profile.context,
+      clientName: profile.clientName,
+      clientVersion: profile.clientVersion,
       ...(visitorData ? { visitorData } : {}),
     },
     user: {},
+    ...(profile.embedded ? { thirdParty: { embedUrl: `https://www.youtube.com/watch?v=${videoId ?? ""}` } } : {}),
   };
 }
 
-function nativeVisionHeaders(original: Headers, visitorData?: string) {
+function playerHeaders(original: Headers, profile: PlayerProfile, visitorData?: string) {
   const headers = new Headers(original);
   headers.set("Accept", "application/json");
   headers.set("Accept-Language", "en-US,en;q=0.9");
   headers.set("Cache-Control", "no-cache");
   headers.set("Content-Type", "application/json");
-  headers.set("User-Agent", VISION_OS_CLIENT.userAgent);
-  headers.set("X-Goog-Api-Format-Version", "2");
-  headers.set("X-YouTube-Client-Name", VISION_OS_CLIENT.clientId);
-  headers.set("X-YouTube-Client-Version", VISION_OS_CLIENT.clientVersion);
+  headers.set("User-Agent", profile.userAgent);
+  headers.set("X-Goog-Api-Format-Version", profile.apiFormatVersion ?? "1");
+  headers.set("X-YouTube-Client-Name", profile.clientId);
+  headers.set("X-YouTube-Client-Version", profile.clientVersion);
   headers.delete("Origin");
-  headers.delete("Referer");
-  headers.delete("X-Origin");
+  if (profile.native) {
+    headers.delete("Referer");
+    headers.delete("X-Origin");
+  } else {
+    headers.set("X-Origin", profile.apiOrigin);
+    headers.set("Referer", `${profile.apiOrigin}/`);
+  }
   if (visitorData) headers.set("X-Goog-Visitor-Id", visitorData);
   else headers.delete("X-Goog-Visitor-Id");
   return headers;
 }
 
-/** Match the native Vision Pro player request instead of youtubei.js's older Safari-shaped preset. */
+/** Match Mochy's current native/web player contracts instead of youtubei.js's stale presets. */
 export function createYoutubeFetch(fetcher: typeof fetch = fetch): typeof fetch {
   let visitorPromise: Promise<string | undefined> | null = null;
   const mintVisitor = () => {
     if (!visitorPromise) {
       visitorPromise = (async () => {
         try {
+          const profile = PLAYER_PROFILES.VISIONOS;
           const response = await fetcher("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false", {
             method: "POST",
-            headers: nativeVisionHeaders(new Headers()),
-            body: JSON.stringify({ context: nativeVisionContext(undefined) }),
+            headers: playerHeaders(new Headers(), profile),
+            body: JSON.stringify({ context: playerContext(profile, undefined) }),
             signal: AbortSignal.timeout(15_000),
           });
           if (!response.ok) return undefined;
@@ -95,12 +161,30 @@ export function createYoutubeFetch(fetcher: typeof fetch = fetch): typeof fetch 
     const url = new URL(inputUrl);
     if (url.hostname === "www.youtube.com" && url.pathname === "/youtubei/v1/player" && typeof init?.body === "string") {
       const payload = JSON.parse(init.body) as PlayerPayload;
-      if (payload.context?.client?.clientName === VISION_OS_CLIENT.clientName) {
-        const visitorData = await mintVisitor();
+      const clientName = payload.context?.client?.clientName;
+      const profile = typeof clientName === "string" ? PLAYER_PROFILES[clientName] : undefined;
+      if (profile) {
+        const originalVisitor = payload.context?.client?.visitorData;
+        const visitorData = profile.native
+          ? await mintVisitor()
+          : typeof originalVisitor === "string" ? originalVisitor : undefined;
         const originalHeaders = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
-        const headers = nativeVisionHeaders(originalHeaders, visitorData);
-        const body: PlayerPayload = { ...payload, context: nativeVisionContext(payload.context.client, visitorData) };
-        delete body.playbackContext;
+        const headers = playerHeaders(originalHeaders, profile, visitorData);
+        const body: PlayerPayload = {
+          ...payload,
+          context: playerContext(profile, payload.context?.client, visitorData, typeof payload.videoId === "string" ? payload.videoId : undefined),
+        };
+        if (profile.signatureTimestamp) {
+          const playback = payload.playbackContext as { contentPlaybackContext?: { signatureTimestamp?: unknown } } | undefined;
+          const signatureTimestamp = playback?.contentPlaybackContext?.signatureTimestamp;
+          if (typeof signatureTimestamp === "number") {
+            body.playbackContext = { contentPlaybackContext: { signatureTimestamp, html5Preference: "HTML5_PREF_WANTS" } };
+          } else delete body.playbackContext;
+        } else delete body.playbackContext;
+        const apiOrigin = new URL(profile.apiOrigin);
+        url.protocol = apiOrigin.protocol;
+        url.host = apiOrigin.host;
+        url.pathname = "/youtubei/v1/player";
         url.search = "";
         url.searchParams.set("prettyPrint", "false");
         const response = await fetcher(url, {
@@ -110,9 +194,10 @@ export function createYoutubeFetch(fetcher: typeof fetch = fetch): typeof fetch 
           signal: AbortSignal.timeout(15_000),
         });
         if (response.ok) {
-          const player = await response.clone().json().catch(() => undefined) as { playabilityStatus?: { status?: string; reason?: string } } | undefined;
+          const player = await response.clone().json().catch(() => undefined) as { playabilityStatus?: { status?: string; reason?: string }; streamingData?: unknown } | undefined;
           const status = player?.playabilityStatus?.status;
-          if (status && status !== "OK") throw new Error(`VISIONOS ${status}: ${player?.playabilityStatus?.reason || "No reason supplied"}`.slice(0, 240));
+          if (status && status !== "OK") throw new Error(`${profile.clientName} ${status}: ${player?.playabilityStatus?.reason || "No reason supplied"}`.slice(0, 240));
+          if (status === "OK" && !player?.streamingData) throw new Error(`${profile.clientName} OK without streaming data`);
         }
         return response;
       }

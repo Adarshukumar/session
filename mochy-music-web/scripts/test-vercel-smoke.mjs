@@ -146,15 +146,25 @@ try {
     const targets = [[song.audioUrl, "audio"], [song.videoUrl, "video"], [song.artworkUrl, "image"]];
     const evidence = [];
     for (const [path, kind] of targets) {
-      const response = await fetch(`${base}${path}`, { headers: { Range: "bytes=0-255" }, cache: "no-store", signal: AbortSignal.timeout(60000) });
-      if (!response.ok) throw new Error(`${kind}: ${response.status} ${(await response.text()).slice(0, 400)}`);
-      const reader = response.body?.getReader();
-      const first = reader ? await reader.read() : { value: new Uint8Array(await response.arrayBuffer()) };
-      await reader?.cancel();
-      const bytes = first.value?.byteLength ?? 0;
-      const type = response.headers.get("content-type") ?? "";
-      if (!bytes || !type.startsWith(`${kind}/`) || (kind !== "image" && response.status !== 206)) throw new Error(`${kind}: status=${response.status}, bytes=${bytes}, type=${type}`);
-      evidence.push({ kind, status: response.status, bytes, type, contentRange: response.headers.get("content-range") });
+      const ranges = [{ position: "start", value: "bytes=0-255" }];
+      for (const range of ranges) {
+        const response = await fetch(`${base}${path}`, { headers: { Range: range.value }, cache: "no-store", signal: AbortSignal.timeout(60000) });
+        if (!response.ok) throw new Error(`${kind} ${range.position}: ${response.status} ${(await response.text()).slice(0, 400)}`);
+        const reader = response.body?.getReader();
+        const first = reader ? await reader.read() : { value: new Uint8Array(await response.arrayBuffer()) };
+        await reader?.cancel();
+        const bytes = first.value?.byteLength ?? 0;
+        const type = response.headers.get("content-type") ?? "";
+        const contentRange = response.headers.get("content-range");
+        if (!bytes || !type.startsWith(`${kind}/`) || (kind !== "image" && response.status !== 206)) throw new Error(`${kind} ${range.position}: status=${response.status}, bytes=${bytes}, type=${type}`);
+        evidence.push({ kind, position: range.position, status: response.status, bytes, type, contentRange });
+        if (range.position === "start" && kind !== "image") {
+          const total = Number(/^bytes \d+-\d+\/(\d+)$/.exec(contentRange ?? "")?.[1]);
+          if (!Number.isSafeInteger(total) || total <= 512) throw new Error(`${kind}: missing seekable media length (${contentRange ?? "none"})`);
+          const middle = Math.floor(total / 2);
+          ranges.push({ position: "middle", value: `bytes=${middle}-${Math.min(middle + 255, total - 1)}` }, { position: "end", value: `bytes=${total - 256}-${total - 1}` });
+        }
+      }
     }
     return { id: song.id, title: song.title, evidence };
   });
@@ -273,7 +283,7 @@ try {
     await page.locator(".noct-mobile-nav a[href='/search']").click();
     await page.getByRole("textbox", { name: "Search music" }).fill(online ? "Arijit Singh" : "Offline");
     if (online) {
-      await page.getByRole("button", { name: "Apple previews", exact: true }).click();
+      await page.getByRole("button", { name: "Apple previews", exact: true }).evaluate((button) => button.click());
       await page.locator(".noct-search-track-list .song-row").filter({ hasText: "Apple" }).first().waitFor({ timeout: 45000 });
     } else await page.locator(".empty-music").waitFor({ timeout: 25000 });
     await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });

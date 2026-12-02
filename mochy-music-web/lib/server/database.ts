@@ -111,6 +111,27 @@ export function getState(): LibraryState {
   };
 }
 
+export function restoreLibrary(input: { favorites: string[]; history: HistoryEntry[]; playlists: Playlist[]; preferences: Preferences }) {
+  return transaction(() => {
+    db.prepare("DELETE FROM favorites").run();
+    db.prepare("DELETE FROM history").run();
+    db.prepare("DELETE FROM playlists").run();
+    const favorite = db.prepare("INSERT INTO favorites(song_id, created_at) VALUES(?, ?)");
+    input.favorites.forEach((songId) => favorite.run(songId, new Date().toISOString()));
+    const history = db.prepare("INSERT INTO history(song_id, played_at, position, completed, listened_seconds) VALUES(?, ?, ?, ?, ?)");
+    input.history.slice(0, 1000).forEach((entry) => history.run(entry.songId, entry.playedAt, entry.position, entry.completed ? 1 : 0, entry.listenedSeconds));
+    const playlist = db.prepare("INSERT INTO playlists(id, name, created_at, updated_at) VALUES(?, ?, ?, ?)");
+    const playlistSong = db.prepare("INSERT INTO playlist_songs(playlist_id, position, song_id) VALUES(?, ?, ?)");
+    input.playlists.forEach((item) => {
+      playlist.run(item.id, item.name, item.createdAt, item.updatedAt);
+      [...new Set(item.songIds)].forEach((songId, index) => playlistSong.run(item.id, index, songId));
+    });
+    setMeta("preferences", preferencesSchema.parse(input.preferences));
+    touch();
+    return getState();
+  });
+}
+
 export function patchState(input: { preferences?: Partial<Preferences>; playback?: Partial<ReturnType<typeof getPlayback>> }) {
   return transaction(() => {
     if (input.preferences) {

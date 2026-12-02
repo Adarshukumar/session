@@ -12,7 +12,7 @@ async function serve(request: Request, name: string) {
   try {
     const filePath = path.join(process.cwd(), "public", "media", name);
     const info = await stat(filePath);
-    const downloadName = new URL(request.url).searchParams.has("download") ? `Mochy demo ${name.replace(/\.[^.]+$/, "")}` : undefined;
+    const downloadName = new URL(request.url).searchParams.has("download") ? `Nocturne demo ${name.replace(/\.[^.]+$/, "")}` : undefined;
     return mediaResponse(request, filePath, info, mime(name), { immutable: true, downloadName });
   } catch { return new Response("Media not found", { status: 404 }); }
 }

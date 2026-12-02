@@ -32,12 +32,36 @@ export type Song = {
   mediaKind: "demo" | "local" | "audius" | "apple";
   mimeType?: string;
   artworkUrl?: string;
-  playbackType?: "full" | "preview";
+  playbackType?: "full" | "preview" | "unavailable";
   sourceLabel?: string;
   externalUrl?: string;
   genre?: string;
   playCount?: number;
   originalDuration?: number;
+  releaseDate?: string;
+  trackNumber?: number;
+};
+
+export type CollectionDetail = {
+  id: string;
+  title: string;
+  artist: string;
+  artistId: string;
+  year: string;
+  artworkUrl?: string;
+  cover: CoverVariant;
+  accent: string;
+  description: string;
+  songs: Song[];
+  sourceLabel: string;
+};
+
+export type LyricsResult = {
+  provider: "LRCLib" | "BetterLyrics" | "LyricsPlus";
+  trackName?: string;
+  artistName?: string;
+  syncedLyrics?: string;
+  plainLyrics?: string;
 };
 
 export type CatalogSection = {
@@ -90,9 +114,9 @@ const offlineSeeds = [
 
 // Bundled tracks are original instrumental soundscapes, never substitutes for commercial recordings.
 export const songs: Song[] = offlineSeeds.map((song, index) => ({
-  ...song, artist: "Mochy Sound Lab", artistId: "mochy-sound-lab", album: "Original offline soundscapes", collectionId: "mochy-offline",
+  ...song, artist: "Nocturne Sound Lab", artistId: "mochy-sound-lab", album: "Original offline soundscapes", collectionId: "mochy-offline",
   duration: 48, audioUrl: `/api/media/ambient-${index + 1}.mp3`, videoUrl: `/api/media/visual-${index + 1}-720.webm`,
-  mediaKind: "demo", playbackType: "full", sourceLabel: "Mochy · Original offline soundscape",
+  mediaKind: "demo", playbackType: "full", sourceLabel: "Nocturne · Original offline soundscape",
 }));
 
 export function getVideoUrl(song: Song, quality: 360 | 720 = 720) {
@@ -101,11 +125,11 @@ export function getVideoUrl(song: Song, quality: 360 | 720 = 720) {
 }
 
 export const collections: Collection[] = [
-  { id: "mochy-offline", title: "Original offline soundscapes", subtitle: "Mochy Sound Lab", type: "Album", year: "2026", cover: "solaris", accent: "#d69c57", description: "Four original instrumental tracks bundled for offline playback and provider-outage fallback.", songIds: songs.map((song) => song.id) },
+  { id: "mochy-offline", title: "Original offline soundscapes", subtitle: "Nocturne Sound Lab", type: "Album", year: "2026", cover: "solaris", accent: "#d69c57", description: "Four original instrumental tracks bundled for offline playback and provider-outage fallback.", songIds: songs.map((song) => song.id) },
 ];
 
 export const artists: Artist[] = [
-  { id: "mochy-sound-lab", name: "Mochy Sound Lab", cover: "solaris", listeners: "Original bundled audio", genre: "Instrumental · Electronic", bio: "Original instrumental soundscapes bundled with Mochy Music for offline listening." },
+  { id: "mochy-sound-lab", name: "Nocturne Sound Lab", cover: "solaris", listeners: "Original bundled audio", genre: "Instrumental · Electronic", bio: "Original instrumental soundscapes bundled with Nocturne for offline listening." },
 ];
 
 export const moods = [

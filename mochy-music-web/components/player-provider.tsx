@@ -8,7 +8,7 @@ import { AudioEngine } from "@/lib/client/audio-engine";
 import { createLocalImport, listImportedMedia, removeImportedMedia, saveImportedMedia } from "@/lib/client/media-vault";
 
 export type PlayerStyle = Preferences["playerStyle"];
-export type PlayerPage = "cover" | "lyrics" | "queue";
+export type PlayerPage = "cover" | "lyrics" | "queue" | "video" | "comments" | "similar";
 export type RepeatMode = Preferences["repeat"];
 export type CoverStyle = Preferences["coverStyle"];
 export type BackgroundStyle = Preferences["backgroundStyle"];
@@ -31,6 +31,7 @@ type PlayerContextValue = {
   catalogLoading: boolean;
   catalogError: string | null;
   refreshCatalog: () => Promise<void>;
+  registerTracks: (tracks: Song[]) => void;
   playTrack: (song: Song, queue?: Song[]) => void;
   queue: string[];
   isPlaying: boolean;
@@ -69,6 +70,7 @@ type PlayerContextValue = {
   videoBuffering: boolean;
   videoError: string | null;
   videoRef: RefObject<HTMLVideoElement | null>;
+  setVideoRef: (node: HTMLVideoElement | null) => void;
   analyser: () => AnalyserNode | null;
   playSong: (id: string, queueIds?: string[]) => void;
   togglePlay: () => void;
@@ -113,7 +115,7 @@ type PlayerContextValue = {
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const [currentId, setCurrentId] = useState("royalty");
+  const [currentId, setCurrentId] = useState(songs[0].id);
   const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
   const [queue, setQueue] = useState<string[]>(songs.map((song) => song.id));
   const [importedSongs, setImportedSongs] = useState<Song[]>([]);
@@ -150,6 +152,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const crossfadeRef = useRef<{ from: 0 | 1; to: 0 | 1; seconds: number; started: boolean } | null>(null);
   const crossfadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);
+  const setVideoRef = useCallback((node: HTMLVideoElement | null) => { videoRef.current = node; setVideoElement(node); }, []);
   const engineRef = useRef<AudioEngine | null>(null);
   const catalogRef = useRef<Song[]>([]);
   const vaultSongsRef = useRef<Song[]>([]);
@@ -510,10 +514,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [selectTrack, togglePlay]);
 
   const playTrack = useCallback((song: Song, trackQueue: Song[] = [song]) => {
-    const tracks = trackQueue.length ? trackQueue : [song];
+    if (!song.audioUrl || song.playbackType === "unavailable") { toast(`No playable source is available for “${song.title}”.`); return; }
+    const tracks = (trackQueue.length ? trackQueue : [song]).filter((track) => track.audioUrl && track.playbackType !== "unavailable");
     registerTracks(tracks);
     playSong(song.id, tracks.map((track) => track.id));
-  }, [playSong, registerTracks]);
+  }, [playSong, registerTracks, toast]);
 
   const toggleLike = useCallback((id = currentIdRef.current) => {
     const favorite = !liked.has(id);
@@ -577,7 +582,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("resize", resize);
   }, []);
 
-  const videoEnabled = expanded && preferences.playerStyle === "video" && Boolean(currentSong.videoUrl);
+  const videoEnabled = expanded && (preferences.playerStyle === "video" || playerPage === "video") && Boolean(currentSong.videoUrl);
   useEffect(() => {
     const video = videoRef.current;
     const audio = getAudio();
@@ -626,7 +631,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       video.removeEventListener("error", failed);
       video.pause();
     };
-  }, [autoQuality, currentSong, getAudio, isPlaying, preferences.playbackRate, preferences.videoQuality, videoEnabled]);
+  }, [autoQuality, currentSong, getAudio, isPlaying, preferences.playbackRate, preferences.videoQuality, videoElement, videoEnabled]);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
@@ -680,6 +685,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const refreshLibrary = useCallback(async () => {
     const state = await requestJson<LibraryState>("/api/state");
     applyLibraryState(state);
+    preferencesRef.current = state.preferences;
+    setPreferences(state.preferences);
     setBackendReady(true);
     setBackendError(null);
   }, [applyLibraryState]);
@@ -714,7 +721,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     applyLibraryState(state);
     setQueue((old) => old.filter((songId) => songId !== id));
-    if (currentIdRef.current === id) selectTrack("royalty", false);
+    if (currentIdRef.current === id) selectTrack(songs[0].id, false);
     toast("Imported track removed");
   }, [applyLibraryState, selectTrack, toast]);
 
@@ -756,10 +763,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       else if (pendingSeekRef.current >= duration) audio.currentTime = 0;
       audio.playbackRate = preferencesRef.current.playbackRate;
       setBuffering(false);
+      if (audio.paused && !pendingPlayRef.current) setPlaybackStatus("paused");
     },
     onCanPlay: (event: SyntheticEvent<HTMLAudioElement>) => {
       if (event.currentTarget !== getAudio()) return;
       setBuffering(false); if (pendingPlayRef.current) void startPlayback();
+      else if (event.currentTarget.paused) setPlaybackStatus("paused");
     },
     onPlay: (event: SyntheticEvent<HTMLAudioElement>) => {
       if (event.currentTarget !== getAudio()) return;
@@ -819,14 +828,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<PlayerContextValue>(() => ({
-    currentSong, allSongs, homeSections, catalogLoading, catalogError, refreshCatalog, playTrack, queue, isPlaying, buffering, playbackStatus, mediaError, progress, volume, previousVolume,
+    currentSong, allSongs, homeSections, catalogLoading, catalogError, refreshCatalog, registerTracks, playTrack, queue, isPlaying, buffering, playbackStatus, mediaError, progress, volume, previousVolume,
     liked, history, playlists, shuffle: preferences.shuffle, repeat: preferences.repeat, expanded, playerPage,
     playerStyle: preferences.playerStyle, coverStyle: preferences.coverStyle, backgroundStyle: preferences.backgroundStyle,
     studioOpen, editorOpen, menuSong: menuSongId ? findSong(menuSongId) : null, toasts, motionEnabled: preferences.motion,
     preferences, updatePreference: updatePreferences,
     backendReady, backendError, playbackRate: preferences.playbackRate, eqEnabled: preferences.eqEnabled,
     eqBands: preferences.eqBands, effects: preferences.effects, crossfade: preferences.crossfade,
-    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, videoRef,
+    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, videoRef, setVideoRef,
     analyser: getAnalyser,
     playSong, togglePlay, next, previous, seek,
     setVolume: (value) => updatePreferences({ volume: Math.max(0, Math.min(1, value)) }),
@@ -857,7 +866,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setVideoQuality: (quality) => updatePreferences({ videoQuality: quality }),
     setVideoFit: (fit) => updatePreferences({ videoFit: fit }),
     requestPictureInPicture, refreshLibrary, importMedia, removeImportedSong, createPlaylist, updatePlaylist, deletePlaylist,
-  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
+  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, registerTracks, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, setVideoRef, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
 
   return <PlayerContext.Provider value={value}>
     <MotionConfig reducedMotion={preferences.motion ? "user" : "always"}>

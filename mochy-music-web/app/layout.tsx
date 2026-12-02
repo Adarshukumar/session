@@ -17,15 +17,18 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Mochy Music — Web", template: "%s · Mochy Music" },
-  description: "A Next.js web reimagination of the Mochy Music interface.",
-  icons: { icon: "/images/mochy-icon.png" },
+  title: { default: "Nocturne — Music after dark", template: "%s · Nocturne" },
+  description: "Nocturne is a source-honest music player with real catalogs, full-track and preview labels, synchronized lyrics, video tools, and a local library.",
+  applicationName: "Nocturne",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/nocturne-mark.svg", apple: "/nocturne-mark.svg" },
+  openGraph: { title: "Nocturne — Music after dark", description: "Discover, play, and keep music that means something.", type: "website" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#080808",
+  themeColor: "#0b0b0d",
   colorScheme: "dark",
 };
 

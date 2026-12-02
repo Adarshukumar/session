@@ -26,7 +26,7 @@ async function stream(request: Request, provider: string, id: string) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
-      const headers = new Headers({ "User-Agent": "MochyMusic/2.0", Accept: "audio/*,*/*;q=0.8" });
+      const headers = new Headers({ "User-Agent": "Nocturne/2.0", Accept: "audio/*,*/*;q=0.8" });
       if (range) headers.set("Range", range);
       if (conditional) headers.set("If-None-Match", conditional);
       const upstream = await fetch(source, { headers, redirect: "follow", signal: controller.signal, cache: "no-store" });

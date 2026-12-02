@@ -1,0 +1,80 @@
+{
+  "passed": 18,
+  "failed": 0,
+  "results": [
+    {
+      "name": "startup mounts two real audio decks and Nocturne identity",
+      "status": "passed"
+    },
+    {
+      "name": "bundled original MP3 plays and advances the media clock",
+      "status": "passed"
+    },
+    {
+      "name": "pause freezes the audible media element",
+      "status": "passed"
+    },
+    {
+      "name": "full player exposes six views and seeks the real source",
+      "status": "passed"
+    },
+    {
+      "name": "next track changes the source and can play",
+      "status": "passed"
+    },
+    {
+      "name": "video decodes, synchronizes, switches quality and fit",
+      "status": "passed"
+    },
+    {
+      "name": "tempo, seven-band EQ and effects update the real audio engine",
+      "status": "passed"
+    },
+    {
+      "name": "offline album has real tracks, filtering and selection",
+      "status": "passed"
+    },
+    {
+      "name": "local audio import persists in IndexedDB and plays full length",
+      "status": "passed"
+    },
+    {
+      "name": "synchronized lyric lines follow, seek, and translate",
+      "status": "passed"
+    },
+    {
+      "name": "listener notes, replies, likes and persistence work locally",
+      "status": "passed"
+    },
+    {
+      "name": "similar tab renders and plays real result-shaped catalog rows",
+      "status": "passed"
+    },
+    {
+      "name": "grouped search, dynamic album, unavailable track and artist cache",
+      "status": "passed"
+    },
+    {
+      "name": "Cover Flow and grid render cached albums, keyboard selection and pointer drag",
+      "status": "passed"
+    },
+    {
+      "name": "playlist create, play and delete operate on server state",
+      "status": "passed"
+    },
+    {
+      "name": "plugin filters, appearance pack and validated backup work",
+      "status": "passed"
+    },
+    {
+      "name": "390px routes avoid horizontal overflow",
+      "status": "passed"
+    },
+    {
+      "name": "no unexpected browser runtime errors",
+      "status": "passed"
+    }
+  ],
+  "browserErrors": [],
+  "note": "External provider-shaped responses are explicit route fixtures in this test only. Bundled audio/video, IndexedDB imports, persistence, layout and controls use the real application."
+}

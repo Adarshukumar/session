@@ -36,7 +36,7 @@ export const settingsSections: SettingsSection[] = [
   { id: "storage", title: "Storage", description: "Measured local media, imports, and library data", icon: "storage", rows: [] },
   { id: "integrations", title: "Integrations", description: "Streaming providers, imports, and scrobbling", icon: "integrations", rows: [] },
   { id: "devices", title: "Devices", description: "Browser, TV, and output destinations", icon: "devices", rows: [] },
-  { id: "modules", title: "Modules", description: "Optional native Mochy experiences", icon: "modules", rows: [] },
+  { id: "modules", title: "Modules", description: "Optional native Android experiences", icon: "modules", rows: [] },
 ];
 
 export function getSettingsSection(id: string) { return settingsSections.find((section) => section.id === id); }

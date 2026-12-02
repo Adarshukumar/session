@@ -41,7 +41,7 @@ export const defaultPreferences: Preferences = {
   crossfade: 0, videoQuality: "auto", videoFit: "contain",
   displayName: "Adarsh", onboarded: false, pauseWhenHidden: false, keepAwake: false,
   marquee: true, swipeArtwork: true, holdForStyles: true, haptics: false, blur: true,
-  font: "inter", restoreLastTab: false, accent: "#d9d4ff",
+  font: "inter", restoreLastTab: false, accent: "#4a6bff",
 };
 
 export const playbackSchema = z.object({

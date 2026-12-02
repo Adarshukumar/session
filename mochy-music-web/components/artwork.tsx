@@ -40,7 +40,7 @@ export function Artwork({ variant, title = "Album artwork", className = "", roun
     return <div className={`artwork ${rounded ? "artwork--rounded" : ""} ${className}`}>
       {/* Provider artwork is displayed directly; audio always uses the same-origin streaming API. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={title} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedSrc(src)} />
+      <img src={src} alt={title} loading="lazy" referrerPolicy="no-referrer" draggable={false} onError={() => setFailedSrc(src)} />
     </div>;
   }
 
@@ -49,7 +49,7 @@ export function Artwork({ variant, title = "Album artwork", className = "", roun
       <div className={`artwork ${rounded ? "artwork--rounded" : ""} ${className}`}>
         {/* Local assets copied from the original app's tutorial resources. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={variant === "rick" ? "/images/rick.webp" : "/images/verity.webp"} alt={title} />
+        <img src={variant === "rick" ? "/images/rick.webp" : "/images/verity.webp"} alt={title} draggable={false} />
       </div>
     );
   }

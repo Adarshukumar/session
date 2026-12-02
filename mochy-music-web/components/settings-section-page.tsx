@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Cloud, Databas
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AudioLabPage } from "./audio-lab-page";
+import { FeatureGuide } from "./feature-guide";
 import { usePlayer } from "./player-provider";
 import { SettingsIcon } from "./settings-icons";
 import { getSettingsSection, type SettingRow } from "@/lib/settings";
@@ -12,6 +13,7 @@ import { IconButton, Toggle } from "./ui";
 
 export function SettingsSectionPage({ id }: { id: string }) {
   if (id === "audio-lab") return <AudioLabPage />;
+  if (id === "features") return <FeatureGuide />;
   const section = getSettingsSection(id);
   if (!section) notFound();
   return <main className="page-content settings-subpage">
@@ -61,7 +63,7 @@ function PlayerShortcut() {
 
 function AccentPicker() {
   const { preferences, updatePreference } = usePlayer();
-  const choices = [{ name: "Mochy", value: "#d9d4ff" }, { name: "Peach", value: "#f0b89f" }, { name: "Sage", value: "#b4c7a4" }, { name: "Sky", value: "#a7c9e8" }];
+  const choices = [{ name: "Nocturne", value: "#4a6bff" }, { name: "Peach", value: "#f0b89f" }, { name: "Sage", value: "#b4c7a4" }, { name: "Sky", value: "#a7c9e8" }];
   return <div className="accent-picker"><span className="eyebrow">INTERFACE ACCENT</span><h3>A little more you.</h3><div>{choices.map((choice) => <button key={choice.name} className={preferences.accent === choice.value ? "is-active" : ""} onClick={() => updatePreference({ accent: choice.value })}><span style={{ background: choice.value }}>{preferences.accent === choice.value && <Check size={16} />}</span>{choice.name}</button>)}</div></div>;
 }
 
@@ -92,9 +94,9 @@ function Integrations() {
 
 function Devices() {
   const { toast, playbackStatus } = usePlayer();
-  return <><div className="current-device"><span><Laptop size={28} /></span><div><small>THIS DEVICE</small><h3>Web browser</h3><p>HTML media + Web Audio · {playbackStatus}</p></div><i /></div><div className="device-grid"><Link href="/tv" className="device-card"><Tv size={30} /><span><strong>Mochy TV</strong><small>Keyboard and remote-friendly layout</small></span><ArrowRight size={18} /></Link><button className="device-card" onClick={() => toast("Use your operating system's audio output settings. Per-device browser output selection is not configured in this build.")}><MonitorSpeaker size={30} /><span><strong>Audio output</strong><small>System default</small></span><ChevronRight size={18} /></button></div><div className="settings-native-note"><CircleAlert size={18} /><p>TV mode supports arrow keys, Enter, Space, and Backspace. Same-network discovery, Chromecast, and native remote pairing are not available in this browser build.</p></div></>;
+  return <><div className="current-device"><span><Laptop size={28} /></span><div><small>THIS DEVICE</small><h3>Web browser</h3><p>HTML media + Web Audio · {playbackStatus}</p></div><i /></div><div className="device-grid"><Link href="/tv" className="device-card"><Tv size={30} /><span><strong>Nocturne TV</strong><small>Keyboard and remote-friendly layout</small></span><ArrowRight size={18} /></Link><button className="device-card" onClick={() => toast("Use your operating system's audio output settings. Per-device browser output selection is not configured in this build.")}><MonitorSpeaker size={30} /><span><strong>Audio output</strong><small>System default</small></span><ChevronRight size={18} /></button></div><div className="settings-native-note"><CircleAlert size={18} /><p>TV mode supports arrow keys, Enter, Space, and Backspace. Same-network discovery, Chromecast, and native remote pairing are not available in this browser build.</p></div></>;
 }
 
 function Modules() {
-  return <><div className="modules-hero"><Puzzle size={34} /><span className="eyebrow">MOCHY MODULES</span><h2>Built to be more than one app.</h2><p>Android modules can replace native routes, themes, players, and menus. They cannot execute in a browser and are intentionally not emulated here.</p></div><div className="module-placeholder-grid">{["Module Store", "Installed Modules", "Module Repository"].map((name) => <div key={name}><Puzzle size={22} /><strong>{name}</strong><span>Native Android only</span></div>)}</div><a className="secondary-button module-source-link" href="https://github.com/realidkroo/Mochy-Music" target="_blank" rel="noreferrer">Explore the original project<ExternalLink size={16} /></a></>;
+  return <><div className="modules-hero"><Puzzle size={34} /><span className="eyebrow">NOCTURNE MODULES</span><h2>Built to be more than one app.</h2><p>Android modules can replace native routes, themes, players, and menus. They cannot execute in a browser and are intentionally not emulated here.</p></div><div className="module-placeholder-grid">{["Module Store", "Installed Modules", "Module Repository"].map((name) => <div key={name}><Puzzle size={22} /><strong>{name}</strong><span>Native Android only</span></div>)}</div><a className="secondary-button module-source-link" href="https://github.com/realidkroo/Mochy-Music" target="_blank" rel="noreferrer">Explore the original project<ExternalLink size={16} /></a></>;
 }

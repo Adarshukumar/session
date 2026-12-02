@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { basename } from "node:path";
 
 function contentDisposition(title: string, extension: string) {
-  const fallback = basename(title).replace(/[^a-zA-Z0-9 _.-]/g, "_").slice(0, 90) || "mochy-media";
+  const fallback = basename(title).replace(/[^a-zA-Z0-9 _.-]/g, "_").slice(0, 90) || "nocturne-media";
   return `attachment; filename="${fallback}${extension}"; filename*=UTF-8''${encodeURIComponent(`${title}${extension}`)}`;
 }
 

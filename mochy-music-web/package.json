@@ -1,8 +1,8 @@
 {
-  "name": "mochy-music-web",
+  "name": "nocturne-music-web",
   "version": "0.1.0",
   "private": true,
-  "description": "A Next.js frontend reimagination of Mochy Music's Android interface.",
+  "description": "Nocturne: a source-honest Next.js music player with real catalogs, local media, lyrics, video, and Cover Flow.",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:api": "node scripts/test-api.mjs",
-    "test:browser": "node scripts/test-browser-core.mjs && node scripts/test-playback-transitions.mjs && node scripts/test-browser-library.mjs && node scripts/test-settings-story-responsive.mjs"
+    "test:browser": "node scripts/test-nocturne.mjs && node scripts/test-playback-transitions.mjs",
+    "test:lyrics": "node --experimental-strip-types scripts/test-lyrics.mjs"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",

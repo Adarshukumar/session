@@ -1,13 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, ChevronLeft, Expand, Heart, ListMusic, ListVideo, LoaderCircle, Maximize, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, RotateCcw, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Expand, Heart, ListMusic, ListVideo, LoaderCircle, Maximize, MessageCircle, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, RotateCcw, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Video, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Artwork } from "./artwork";
 import { MochyLogo } from "./mochy-logo";
 import { usePlayer, type PlayerStyle } from "./player-provider";
 import { formatTime, getSong } from "@/lib/data";
 import { IconButton, PlayingBars, Sheet } from "./ui";
+import { LyricsPanel as RealLyricsPanel } from "./lyrics-panel";
+import { ListenerComments } from "./listener-comments";
+import { SimilarPanel } from "./similar-panel";
 
 function SeekControl({ light = false }: { light?: boolean }) {
   const { currentSong, progress, seek } = usePlayer();
@@ -33,7 +36,7 @@ function Transport({ compact = false }: { compact?: boolean }) {
 function SongMeta() {
   const { currentSong, liked, toggleLike, openSongMenu, preferences } = usePlayer();
   return <div className="full-song-meta">
-    <div><span className={`source-badge source-badge--${currentSong.playbackType ?? "full"}`}>{currentSong.sourceLabel ?? (currentSong.mediaKind === "local" ? "YOUR LOCAL IMPORT" : "ORIGINAL MOCHY SOUNDSCAPE")}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
+    <div><span className={`source-badge source-badge--${currentSong.playbackType ?? "full"}`}>{currentSong.sourceLabel ?? (currentSong.mediaKind === "local" ? "YOUR LOCAL IMPORT" : "ORIGINAL NOCTURNE SOUNDSCAPE")}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
     <div className="full-song-actions"><IconButton label={liked.has(currentSong.id) ? "Unlike song" : "Like song"} className={liked.has(currentSong.id) ? "is-liked" : ""} onClick={() => toggleLike()}><Heart size={22} fill={liked.has(currentSong.id) ? "currentColor" : "none"} /></IconButton><IconButton label="Song options" onClick={() => openSongMenu(currentSong.id)}><MoreHorizontal size={22} /></IconButton></div>
   </div>;
 }
@@ -61,38 +64,26 @@ function PlayerCover() {
   </motion.div>;
 }
 
-function Deck() {
-  const { playerPage, setPlayerPage, openSongMenu, currentSong, setEditorOpen } = usePlayer();
-  return <div className="player-deck-wrap">
-    <div className="player-deck-back" />
-    <div className="player-deck">
-      <button aria-label="Lyrics" className={playerPage === "lyrics" ? "is-active" : ""} onClick={() => setPlayerPage(playerPage === "lyrics" ? "cover" : "lyrics")}><ListMusic size={19} /><span>Lyrics</span></button>
-      <button aria-label="Queue" className={playerPage === "queue" ? "is-active" : ""} onClick={() => setPlayerPage(playerPage === "queue" ? "cover" : "queue")}><ListVideo size={19} /><span>Queue</span></button>
-      <button aria-label="Edit player" onClick={() => setEditorOpen(true)}><SlidersHorizontal size={19} /><span>Edit</span></button>
-      <IconButton label="More player options" onClick={() => openSongMenu(currentSong.id)}><MoreHorizontal size={20} /></IconButton>
-    </div>
-  </div>;
-}
-
 function FlagshipPlayer() {
-  const { playerStyle } = usePlayer();
-  return <div className={`flagship-layout ${playerStyle === "turntable" ? "is-turntable" : ""}`}>
-    <div className="flagship-art-zone"><PlayerCover />{playerStyle === "turntable" && <div className="turntable-arm"><span /></div>}</div>
-    <div className="flagship-controls"><SongMeta /><SeekControl /><Transport /><VolumeControl /><Deck /></div>
+  const { playerStyle, currentSong, liked, toggleLike, openSongMenu, setPlayerPage, setStudioOpen } = usePlayer();
+  if (playerStyle === "turntable") return <div className="flagship-layout is-turntable"><div className="flagship-art-zone"><PlayerCover /><div className="turntable-arm"><span /></div></div><div className="flagship-controls"><SongMeta /><SeekControl /><Transport /><VolumeControl /></div></div>;
+  return <div className="noct-now-playing">
+    <div className="noct-now-copy">
+      <span className="noct-now-from">From {currentSong.album}</span>
+      <span className={`source-badge source-badge--${currentSong.playbackType ?? "full"}`}>{currentSong.sourceLabel ?? "Your music"}</span>
+      <h1>{currentSong.title}</h1><p className="noct-now-artist">{currentSong.artist}</p>
+      <div className="noct-now-rule" />
+      <div className="noct-now-actions"><IconButton label={liked.has(currentSong.id) ? "Unlike song" : "Like song"} className={liked.has(currentSong.id) ? "is-liked" : ""} onClick={() => toggleLike()}><Heart size={20} fill={liked.has(currentSong.id) ? "currentColor" : "none"} /></IconButton><IconButton label="Song options" onClick={() => openSongMenu(currentSong.id)}><MoreHorizontal size={20} /></IconButton><button onClick={() => setStudioOpen(true)}><SlidersHorizontal size={17} />Player style</button></div>
+      <SeekControl /><Transport /><VolumeControl />
+      <div className="noct-now-shortcuts"><button onClick={() => setPlayerPage("lyrics")}><ListMusic size={17} />Lyrics</button><button onClick={() => setPlayerPage("video")}><Video size={17} />Video</button><button onClick={() => setPlayerPage("comments")}><MessageCircle size={17} />Comments</button></div>
+    </div>
+    <div className="noct-now-art"><div className="noct-now-art-glow" /><PlayerCover /><div className="noct-art-reflection"><Artwork variant={currentSong.cover} src={currentSong.artworkUrl} title="" /></div></div>
   </div>;
 }
 
 function VolumeControl() {
   const { volume, setVolume, toggleMute } = usePlayer();
   return <div className="volume-control"><IconButton label={volume ? "Mute" : "Unmute"} onClick={toggleMute}>{volume ? <Volume2 size={17} /> : <VolumeX size={17} />}</IconButton><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(event) => setVolume(Number(event.target.value))} style={{ "--seek-progress": `${volume * 100}%` } as React.CSSProperties} /></div>;
-}
-
-function LyricsPanel() {
-  const { setPlayerPage, currentSong } = usePlayer();
-  return <motion.div className="player-page lyrics-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-    <div className="player-page-header"><div><span className="eyebrow">LYRICS</span><h2>{currentSong.title}</h2></div><IconButton label="Close lyrics" onClick={() => setPlayerPage("cover")}><X size={21} /></IconButton></div>
-    <div className="remote-lyrics-empty"><ListMusic size={35} /><h3>{currentSong.mediaKind === "demo" ? "An original instrumental." : "No invented lyrics here."}</h3><p>{currentSong.mediaKind === "demo" ? "This bundled soundscape has no vocal lyrics." : `${currentSong.sourceLabel ?? "This provider"} does not supply synchronized lyrics through this integration.`}</p>{currentSong.externalUrl && <a href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official track page</a>}</div>
-  </motion.div>;
 }
 
 function QueuePanel() {
@@ -109,13 +100,16 @@ function QueuePanel() {
 }
 
 function QueueRow({ id, current = false, index }: { id: string; current?: boolean; index?: number }) {
-  const { playSong, queue, isPlaying, allSongs } = usePlayer();
+  const { playSong, queue, isPlaying, allSongs, removeFromQueue } = usePlayer();
   const song = allSongs.find((item) => item.id === id) ?? getSong(id);
-  return <button className={`queue-row ${current ? "is-current" : ""}`} onClick={() => playSong(id, queue)}><span className="queue-index">{current ? <PlayingBars active={isPlaying} /> : index}</span><Artwork variant={song.cover} src={song.artworkUrl} title="" rounded /><span><strong>{song.title}</strong><small>{song.artist}</small></span><Play size={17} /></button>;
+  return <div className={`queue-row ${current ? "is-current" : ""}`}>
+    <button className="queue-row-play" onClick={() => playSong(id, queue)} aria-label={`Play ${song.title} from queue`}><span className="queue-index">{current ? <PlayingBars active={isPlaying} /> : index}</span><Artwork variant={song.cover} src={song.artworkUrl} title="" rounded /><span><strong>{song.title}</strong><small>{song.artist}</small></span><Play size={17} /></button>
+    {!current && <IconButton label={`Remove ${song.title} from queue`} onClick={() => removeFromQueue(id)}><X size={16} /></IconButton>}
+  </div>;
 }
 
 const playerStyles: { id: PlayerStyle; name: string; detail: string }[] = [
-  { id: "flagship", name: "Flagship", detail: "The original Mochy layout" },
+  { id: "flagship", name: "Flagship", detail: "The Nocturne flagship layout" },
   { id: "turntable", name: "Turntable", detail: "Analog soul, digital control" },
   { id: "poster", name: "Poster", detail: "Big art and bigger words" },
   { id: "timeline", name: "Timeline", detail: "Time becomes the interface" },
@@ -191,14 +185,14 @@ function BedsidePlayer({ tiles = false }: { tiles?: boolean }) {
     return () => window.clearInterval(timer);
   }, []);
   return <div className={`bedside-player ${tiles ? "bedside-player--tiles" : ""}`}>
-    <div className="bedside-clock"><span>MOCHY · NIGHT MODE</span><strong>{time}</strong><p>{date}</p></div>
+    <div className="bedside-clock"><span>NOCTURNE · NIGHT MODE</span><strong>{time}</strong><p>{date}</p></div>
     {tiles && <div className="bedside-info-tile"><span>LOCAL AMBIENCE</span><strong>{currentSong.mediaKind === "local" ? "MY MEDIA" : "OFFLINE"}</strong><p>Clock and playback · no weather service connected</p></div>}
     <div className="bedside-music"><Artwork variant={currentSong.cover} title="" rounded /><SongMeta /><Transport compact /><SeekControl /></div>
   </div>;
 }
 
 function VideoPlayer() {
-  const { currentSong, isPlaying, togglePlay, videoRef, videoQuality, setVideoQuality, videoFit, setVideoFit,
+  const { currentSong, isPlaying, togglePlay, videoRef, setVideoRef, videoQuality, setVideoQuality, videoFit, setVideoFit,
     videoBuffering, videoError, requestPictureInPicture, seek, progress, setPlayerPage, playerPage, toast } = usePlayer();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -239,13 +233,14 @@ function VideoPlayer() {
       else toast("Fullscreen is not available in this browser");
     } catch { toast("The browser declined the fullscreen request"); }
   };
-  return <div className={`video-player ${controlsVisible ? "controls-visible" : "controls-hidden"}`} ref={containerRef} onPointerMove={revealControls} onPointerDown={revealControls}>
+  if (!currentSong.videoUrl) return <div className="noct-player-empty noct-video-empty"><Video size={40} /><h3>No video was supplied for this source</h3><p>{currentSong.sourceLabel ?? "This catalog"} provides audio only in Nocturne. Import a video from Library, or choose an original Nocturne visual—never an unrelated clip.</p>{currentSong.externalUrl && <a className="noct-button" href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official source</a>}</div>;
+  return <div className={`video-player ${controlsVisible ? "controls-visible" : "controls-hidden"}`} ref={containerRef} onPointerMove={revealControls} onPointerDown={revealControls} onFocusCapture={revealControls}>
     <div className="video-canvas" onDoubleClick={(event) => {
       const bounds = event.currentTarget.getBoundingClientRect();
       seek(progress + (event.clientX - bounds.left < bounds.width / 2 ? -10 : 10));
     }}>
       <canvas ref={canvasRef} className="video-ambient" aria-hidden="true" />
-      <video ref={videoRef} className={`video-surface video-fit--${videoFit}`} muted playsInline preload="auto" aria-label={`${currentSong.title} synchronized visual`} onClick={togglePlay} />
+      <video ref={setVideoRef} className={`video-surface video-fit--${videoFit}`} muted playsInline preload="auto" aria-label={`${currentSong.title} synchronized visual`} onClick={togglePlay} />
       {!isPlaying && <button className="video-center-play" onClick={togglePlay} aria-label="Play video"><Play size={38} fill="currentColor" /></button>}
       {videoBuffering && <span className="video-buffering"><LoaderCircle size={20} className="spin" /> Buffering visual</span>}
       <span className="video-demo-label">{currentSong.mediaKind === "demo" ? "ORIGINAL LOCAL VISUAL · AUDIO SYNC" : "IMPORTED VIDEO · AUDIO SYNC"}</span>
@@ -273,20 +268,33 @@ function ActivePlayerStyle() {
   return <FlagshipPlayer />;
 }
 
+const playerPages = [
+  { id: "cover", label: "Now Playing", icon: Play },
+  { id: "lyrics", label: "Lyrics", icon: ListMusic },
+  { id: "video", label: "Video", icon: Video },
+  { id: "comments", label: "Comments", icon: MessageCircle },
+  { id: "queue", label: "Queue", icon: ListVideo },
+  { id: "similar", label: "Similar", icon: Sparkles },
+] as const;
+
 export function FullPlayer() {
-  const { expanded, closePlayer, currentSong, playerPage, backgroundStyle, setStudioOpen, playerStyle, progress, mediaError } = usePlayer();
+  const { expanded, closePlayer, currentSong, playerPage, setPlayerPage, backgroundStyle, setStudioOpen, playerStyle, progress, mediaError } = usePlayer();
   return <AnimatePresence>{expanded && <motion.div
-    className={`full-player player-style--${playerStyle} bg--${backgroundStyle}`}
+    className={`full-player noct-full-player player-style--${playerStyle} bg--${backgroundStyle}`}
     style={{ "--player-accent": currentSong.accent } as React.CSSProperties}
     initial={{ y: "100%", borderRadius: 28 }} animate={{ y: 0, borderRadius: 0 }} exit={{ y: "100%", borderRadius: 28 }}
     transition={{ type: "spring", damping: 30, stiffness: 260 }}
   >
     <div className="full-player-background" aria-hidden="true"><Artwork variant={currentSong.cover} src={currentSong.artworkUrl} title="" /><div /></div>
-    <header className="full-player-header"><IconButton label="Close player" onClick={closePlayer}><ChevronDown size={26} /></IconButton><div><span>PLAYING FROM YOUR LIBRARY</span><strong>{currentSong.album}</strong></div><IconButton label="Open player styles" onClick={() => setStudioOpen(true)}><Settings2 size={20} /></IconButton></header>
+    <header className="noct-player-header"><div className="noct-player-header-leading"><IconButton label="Close player" onClick={closePlayer}><ChevronDown size={24} /></IconButton><div><span>FROM YOUR LIBRARY</span><strong>{currentSong.album}</strong></div></div>
+      <nav className="noct-player-tabs" aria-label="Player views">{playerPages.map(({ id, label, icon: Icon }) => <button key={id} className={playerPage === id ? "is-active" : ""} aria-current={playerPage === id ? "page" : undefined} onClick={() => setPlayerPage(id)}><Icon size={15} /><span>{label}</span></button>)}</nav>
+      <IconButton label="Open player styles" onClick={() => setStudioOpen(true)}><Settings2 size={20} /></IconButton>
+    </header>
     {mediaError && <div className="full-player-media-error" role="alert">{mediaError} Choose another track or retry.</div>}
-    <div className="full-player-body"><ActivePlayerStyle /></div>
-    <AnimatePresence mode="wait">{playerPage === "lyrics" && <LyricsPanel key="lyrics" />}{playerPage === "queue" && <QueuePanel key="queue" />}</AnimatePresence>
-    <div className="player-global-progress" style={{ transform: `scaleX(${progress / currentSong.duration})` }} />
+    <div className="noct-player-stage"><AnimatePresence mode="wait"><motion.div className="noct-player-page" key={`${playerPage}-${playerStyle}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .22 }}>
+      {playerPage === "cover" && <ActivePlayerStyle />}{playerPage === "lyrics" && <RealLyricsPanel />}{playerPage === "video" && <VideoPlayer />}{playerPage === "comments" && <ListenerComments />}{playerPage === "queue" && <QueuePanel />}{playerPage === "similar" && <SimilarPanel />}
+    </motion.div></AnimatePresence></div>
+    <div className="player-global-progress" style={{ transform: `scaleX(${progress / Math.max(1, currentSong.duration)})` }} />
     <StyleStudio /><PlayerEditor />
   </motion.div>}</AnimatePresence>;
 }

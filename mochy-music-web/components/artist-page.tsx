@@ -1,43 +1,37 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowLeft, BadgeCheck, Bell, MoreHorizontal, Pause, Play, Shuffle } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Bell, Play, Shuffle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Artwork } from "./artwork";
-import { ArtistCard, CollectionCard, SongRow } from "./media";
+import { SongRow } from "./media";
 import { usePlayer } from "./player-provider";
-import { artists, collections, getArtist, songs } from "@/lib/data";
-import { IconButton, SectionHeader } from "./ui";
+import { getArtist, type Song } from "@/lib/data";
+import { IconButton } from "./ui";
+import { EmptyMusic } from "./music-ui";
 
 export function ArtistPage({ id }: { id: string }) {
-  const artist = getArtist(id);
+  const { allSongs, playTrack, toggleShuffle, toast } = usePlayer();
   const router = useRouter();
-  const artistSongs = songs.filter((song) => song.artistId === artist.id);
-  const playableSongs = artistSongs.length ? artistSongs : songs.slice(0, 5);
-  const artistCollections = collections.filter((collection) => collection.subtitle.includes(artist.name) || collection.songIds.some((songId) => playableSongs.some((song) => song.id === songId))).slice(0, 5);
-  const { playSong, currentSong, isPlaying, togglePlay, toggleShuffle, toast } = usePlayer();
   const [following, setFollowing] = useState(false);
-  const { scrollY } = useScroll();
-  const opacity = useTransform(scrollY, [80, 500], [1, 0]);
-  const y = useTransform(scrollY, [0, 600], [0, -100]);
-  const artistPlaying = playableSongs.some((song) => song.id === currentSong.id) && isPlaying;
-  const play = () => artistPlaying ? togglePlay() : playSong(playableSongs[0].id, playableSongs.map((song) => song.id));
-
-  return <main className="artist-page" style={{ "--artist-accent": artist.id === "the-weeknd" ? "#8d2430" : "#474747" } as React.CSSProperties}>
-    <motion.section className="artist-hero" style={{ opacity }}>
-      <motion.div className="artist-hero-image" style={{ y }}>{artist.image ? <Image src={artist.image} alt={artist.name} fill sizes="100vw" /> : <Artwork variant={artist.cover} title={artist.name} />}</motion.div>
-      <div className="artist-hero-shade" />
-      <header className="detail-topbar"><IconButton label="Go back" onClick={() => router.back()}><ArrowLeft size={21} /></IconButton><span>ARTIST</span><IconButton label="Artist options" onClick={() => toast(`More options for ${artist.name}`)}><MoreHorizontal size={21} /></IconButton></header>
-      <div className="artist-identity"><div className="artist-avatar">{artist.image ? <Image src={artist.image} alt="" width={600} height={600} /> : <Artwork variant={artist.cover} title="" />}</div><span className="artist-verified"><BadgeCheck size={16} fill="currentColor" />Verified artist</span><h1>{artist.name}</h1><p>{artist.listeners}</p></div>
-    </motion.section>
-    <div className="artist-body">
-      <div className="artist-actions"><button className="detail-play" onClick={play}>{artistPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}{artistPlaying ? "Pause" : "Play"}</button><IconButton label="Shuffle artist" onClick={() => { toggleShuffle(); play(); }}><Shuffle size={21} /></IconButton><button className={`follow-button ${following ? "is-following" : ""}`} onClick={() => { setFollowing(!following); toast(following ? `Unfollowed ${artist.name}` : `Following ${artist.name}`); }}><Bell size={17} />{following ? "Following" : "Follow"}</button></div>
-      <section className="artist-top-songs"><SectionHeader title="Top songs" /><div>{playableSongs.slice(0, 5).map((song, index) => <SongRow key={song.id} song={song} index={index} queueIds={playableSongs.map((item) => item.id)} showAlbum />)}</div></section>
-      <section className="artist-releases"><SectionHeader title="Releases" /><div className="media-grid">{artistCollections.map((collection) => <CollectionCard key={collection.id} collection={collection} />)}</div></section>
-      <section className="artist-about"><div className="artist-about-art">{artist.image ? <Image src={artist.image} alt="" width={600} height={600} /> : <Artwork variant={artist.cover} title="" />}</div><div><span className="eyebrow">ABOUT THE ARTIST</span><h2>{artist.genre}</h2><p>{artist.bio}</p><span>{artist.listeners}</span></div></section>
-      <section><SectionHeader title="Fans also like" /><div className="artist-grid">{artists.filter((item) => item.id !== artist.id).slice(0, 6).map((item) => <ArtistCard key={item.id} artistId={item.id} />)}</div></section>
+  const artistSongs = useMemo(() => allSongs.filter((song) => song.artistId === id), [allSongs, id]);
+  const fallback = getArtist(id);
+  const name = artistSongs[0]?.artist ?? (id === fallback.id ? fallback.name : "Artist");
+  const artwork = artistSongs[0]?.artworkUrl;
+  const accent = artistSongs[0]?.accent ?? "#4a6bff";
+  const playable = artistSongs.filter((song) => song.audioUrl && song.playbackType !== "unavailable");
+  const topSongs = [...playable].sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0));
+  const albums = useMemo(() => {
+    const map = new Map<string, Song>();
+    artistSongs.forEach((song) => { if (song.collectionId.startsWith("apple-collection-") && !map.has(song.collectionId)) map.set(song.collectionId, song); });
+    return [...map.values()];
+  }, [artistSongs]);
+  const play = () => { if (playable[0]) playTrack(playable[0], playable); };
+  return <main className="noct-artist-page" style={{ "--artist-accent": accent } as React.CSSProperties}>
+    <section className="noct-artist-hero"><div className="noct-artist-wash"><Artwork variant={artistSongs[0]?.cover ?? fallback.cover} src={artwork} title="" /></div><header><IconButton label="Go back" onClick={() => router.back()}><ArrowLeft size={21} /></IconButton><span>ARTIST</span><button className={following ? "is-following" : ""} onClick={() => { setFollowing((value) => !value); toast(following ? `Removed ${name} from followed artists` : `Following ${name} in this session`); }}><Bell size={16} />{following ? "Following" : "Follow"}</button></header><div className="noct-artist-identity"><Artwork variant={artistSongs[0]?.cover ?? fallback.cover} src={artwork} title={`${name} artwork`} rounded /><span>ARTIST</span><h1>{name}</h1><p>{artistSongs.length} tracks in your current catalog cache</p><div><button className="noct-button noct-button-light" disabled={!playable.length} onClick={play}><Play size={17} fill="currentColor" />Play</button><IconButton label="Shuffle artist" disabled={!playable.length} onClick={() => { toggleShuffle(); play(); }}><Shuffle size={20} /></IconButton></div></div></section>
+    <div className="noct-artist-body"><section><div className="noct-section-heading"><div><span>CATALOG MATCHES</span><h2>Top songs</h2></div></div>{topSongs.length ? <div className="noct-artist-tracks">{topSongs.slice(0, 10).map((song, index) => <SongRow key={song.id} song={song} index={index} queueIds={topSongs.map((item) => item.id)} showAlbum />)}</div> : <EmptyMusic title="No cached tracks for this artist" body="Open Search and look up the artist to load their real catalog results. No unrelated songs will be played here." action={<Link className="noct-button" href="/search">Search music</Link>} />}</section>
+      {albums.length > 0 && <section><div className="noct-section-heading"><div><span>RELEASES</span><h2>Albums</h2></div></div><div className="noct-album-grid">{albums.map((song) => <Link className="noct-album-card" href={`/collection/${song.collectionId}`} key={song.collectionId}><Artwork variant={song.cover} src={song.artworkUrl} title={`${song.album} cover`} rounded /><strong>{song.album}</strong><span>{song.releaseDate?.slice(0, 4) ?? "Apple Music"}</span></Link>)}</div></section>}
     </div>
   </main>;
 }

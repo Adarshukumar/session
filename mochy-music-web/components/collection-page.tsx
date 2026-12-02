@@ -1,75 +1,96 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowDownToLine, ArrowLeft, Check, ChevronDown, Heart, ListPlus, MoreHorizontal, Pause, Play, Search, Shuffle, Sparkles, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowDownToLine, ArrowLeft, Check, Heart, ListPlus, LoaderCircle, MoreHorizontal, Pause, Play, Search, Shuffle, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Artwork } from "./artwork";
-import { CollectionCard, SongRow } from "./media";
+import { SongRow } from "./media";
 import { usePlayer } from "./player-provider";
-import { collections, formatTime, getCollection, getSong } from "@/lib/data";
-import { IconButton, SectionHeader } from "./ui";
+import { collections, formatTime, type CollectionDetail, type Song } from "@/lib/data";
+import { IconButton } from "./ui";
+import { MusicNotice } from "./music-ui";
 
 export function CollectionPage({ id }: { id: string }) {
   const router = useRouter();
-  const collection = getCollection(id);
-  const tracks = collection.songIds.map(getSong);
-  const { playSong, currentSong, isPlaying, togglePlay, toggleShuffle, shuffle, openSongMenu, toast, playNext, playlists, createPlaylist, deletePlaylist } = usePlayer();
-  const savedPlaylist = playlists.find((playlist) => playlist.name === collection.title && playlist.songIds.join("|") === collection.songIds.join("|"));
-  const saved = Boolean(savedPlaylist);
-  const [style, setStyle] = useState<"flow" | "classic" | "minimal">("flow");
+  const { allSongs, playTrack, currentSong, isPlaying, togglePlay, toggleShuffle, shuffle, openSongMenu, toast, playNext, playlists, createPlaylist, deletePlaylist } = usePlayer();
+  const offline = collections.find((item) => item.id === id);
+  const [remote, setRemote] = useState<CollectionDetail | null>(null);
+  const [loading, setLoading] = useState(id.startsWith("apple-collection-"));
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const { scrollY } = useScroll();
-  const artY = useTransform(scrollY, [0, 600], [0, -105]);
-  const artScale = useTransform(scrollY, [0, 600], [1, 1.18]);
-  const artOpacity = useTransform(scrollY, [80, 490], [1, 0]);
-  const compactOpacity = useTransform(scrollY, [170, 360], [0, 1]);
-  const visibleTracks = useMemo(() => tracks.filter((song) => `${song.title} ${song.artist}`.toLowerCase().includes(query.toLowerCase())), [query, tracks]);
-  const totalDuration = tracks.reduce((sum, song) => sum + song.duration, 0);
+
+  useEffect(() => {
+    if (!id.startsWith("apple-collection-")) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => { setLoading(true); setError("");
+    fetch(`/api/music/collection/${encodeURIComponent(id)}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
+      const payload = await response.json() as CollectionDetail & { error?: { message?: string } };
+      if (!response.ok) throw new Error(payload.error?.message ?? "Album could not be loaded.");
+      setRemote(payload);
+    }).catch((reason: unknown) => { if (!(reason instanceof Error && reason.name === "AbortError")) setError(reason instanceof Error ? reason.message : "Album could not be loaded."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); }); }, 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [attempt, id]);
+
+  const collection = useMemo<CollectionDetail | null>(() => {
+    if (remote) return remote;
+    if (offline) {
+      const tracks = offline.songIds.map((songId) => allSongs.find((song) => song.id === songId)).filter((song): song is Song => Boolean(song));
+      const first = tracks[0];
+      return { id: offline.id, title: offline.title, artist: offline.subtitle, artistId: first?.artistId ?? "nocturne", year: offline.year, artworkUrl: first?.artworkUrl, cover: offline.cover, accent: offline.accent, description: offline.description, songs: tracks, sourceLabel: "Nocturne originals" };
+    }
+    if (id === "local-imports") {
+      const tracks = allSongs.filter((song) => song.mediaKind === "local");
+      return tracks.length ? { id, title: "On this device", artist: "Your imports", artistId: "local", year: "Local library", artworkUrl: tracks[0].artworkUrl, cover: tracks[0].cover, accent: "#4a6bff", description: "Full-length audio and video imported into this browser.", songs: tracks, sourceLabel: "Your device" } : null;
+    }
+    return null;
+  }, [allSongs, id, offline, remote]);
+
+  const tracks = useMemo(() => collection?.songs ?? [], [collection]);
+  const playable = tracks.filter((song) => song.audioUrl && song.playbackType !== "unavailable");
+  const visibleTracks = tracks.filter((song) => `${song.title} ${song.artist}`.toLowerCase().includes(query.toLowerCase()));
+  const totalDuration = tracks.reduce((sum, song) => sum + (song.originalDuration ?? song.duration), 0);
   const collectionPlaying = tracks.some((song) => song.id === currentSong.id) && isPlaying;
-
+  const savedPlaylist = playlists.find((playlist) => playlist.name === collection?.title && playlist.songIds.join("|") === playable.map((song) => song.id).join("|"));
+  const saved = Boolean(savedPlaylist);
   const playAll = () => {
-    if (collectionPlaying) togglePlay();
-    else playSong(tracks[0].id, collection.songIds);
+    if (!playable.length) { toast("No playable previews or full tracks are available for this collection."); return; }
+    if (collectionPlaying) togglePlay(); else playTrack(playable[0], playable);
   };
-  const toggleSelected = (songId: string) => setSelected((old) => {
-    const next = new Set(old);
-    if (next.has(songId)) next.delete(songId); else next.add(songId);
-    return next;
-  });
+  const toggleSelected = (songId: string) => setSelected((old) => { const next = new Set(old); if (next.has(songId)) next.delete(songId); else next.add(songId); return next; });
 
-  return <main className={`detail-page detail--${style}`} style={{ "--detail-accent": collection.accent } as React.CSSProperties}>
-    <motion.div className="detail-compact-bar" style={{ opacity: compactOpacity }}><IconButton label="Go back" onClick={() => router.back()}><ArrowLeft size={20} /></IconButton><button className="compact-cover" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><Artwork variant={collection.cover} title="" rounded /></button><div><strong>{collection.title}</strong><span>{collection.subtitle}</span></div><IconButton label="Play collection" onClick={playAll}>{collectionPlaying ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}</IconButton></motion.div>
-    <motion.section className="detail-hero" style={{ opacity: artOpacity }}>
-      <motion.div className="detail-backdrop" style={{ y: artY, scale: artScale }}><Artwork variant={collection.cover} title="" /></motion.div>
-      <div className="detail-shade" />
-      <header className="detail-topbar"><IconButton label="Go back" onClick={() => router.back()}><ArrowLeft size={21} /></IconButton><div className="detail-layout-picker">{(["flow", "classic", "minimal"] as const).map((item) => <button key={item} className={style === item ? "is-active" : ""} onClick={() => setStyle(item)}>{item}</button>)}</div><IconButton label="Collection options" onClick={() => openSongMenu(tracks[0].id)}><MoreHorizontal size={21} /></IconButton></header>
-      <div className="detail-hero-content">
-        <motion.div className="detail-cover" layoutId={`cover-${collection.id}`}><Artwork variant={collection.cover} title={`${collection.title} cover`} rounded /></motion.div>
-        <div className="detail-title"><span className="eyebrow">{collection.type} · {collection.year}</span><h1>{collection.title}</h1><p>{collection.subtitle}</p><span className="detail-stats">{tracks.length} songs · {Math.floor(totalDuration / 60)} min</span></div>
-      </div>
-    </motion.section>
+  if (loading) return <main className="noct-page noct-collection-loading"><LoaderCircle className="spin" size={30} /><h1>Opening the album…</h1><p>Fetching its real track list and artwork.</p></main>;
+  if (error) return <main className="noct-page noct-collection-loading"><MusicNotice retry={() => setAttempt((value) => value + 1)}>{error}</MusicNotice></main>;
+  if (!collection) return <main className="noct-page noct-collection-loading"><h1>This collection is empty</h1><p>Import music or choose a live album from Search.</p><button className="noct-button" onClick={() => router.push("/search")}>Find music</button></main>;
 
-    <div className="detail-body">
-      <div className="detail-actions"><button className="detail-play" onClick={playAll}>{collectionPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}<span>{collectionPlaying ? "Pause" : "Play"}</span></button><IconButton label={shuffle ? "Disable shuffle" : "Shuffle collection"} className={shuffle ? "is-active" : ""} onClick={() => { toggleShuffle(); if (!collectionPlaying) playAll(); }}><Shuffle size={21} /></IconButton><IconButton label={searchOpen ? "Close collection search" : "Search collection"} className={searchOpen ? "is-active" : ""} onClick={() => { setSearchOpen(!searchOpen); setQuery(""); }}><Search size={20} /></IconButton><IconButton label={saved ? "Remove from library" : "Save to library"} className={saved ? "is-liked" : ""} onClick={() => {
-        if (savedPlaylist) void deletePlaylist(savedPlaylist.id).catch((error) => toast(error instanceof Error ? error.message : "Remove failed"));
-        else void createPlaylist(collection.title, collection.songIds).catch((error) => toast(error instanceof Error ? error.message : "Save failed"));
-      }}><Heart size={21} fill={saved ? "currentColor" : "none"} /></IconButton><a className="icon-button" aria-label="Download collection as ZIP" title="Download collection as ZIP" href={`/api/collections/${collection.id}/download`} download><ArrowDownToLine size={20} /></a><span className="detail-action-spacer" /><button className={`select-mode-button ${selectMode ? "is-active" : ""}`} onClick={() => { setSelectMode(!selectMode); setSelected(new Set()); }}>{selectMode ? "Done" : "Select"}</button></div>
-      <p className={`detail-description ${descriptionOpen ? "is-open" : ""}`} onClick={() => setDescriptionOpen(!descriptionOpen)}>{collection.description}<button>{descriptionOpen ? "Less" : "More"}<ChevronDown size={13} /></button></p>
-      {searchOpen && <motion.div className="detail-search" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 58 }}><Search size={18} /><input autoFocus placeholder={`Find in ${collection.title}`} value={query} onChange={(event) => setQuery(event.target.value)} /><IconButton label="Clear" onClick={() => setQuery("")}><X size={16} /></IconButton></motion.div>}
-      {selectMode && <div className="selection-bar"><button onClick={() => setSelected(selected.size === tracks.length ? new Set() : new Set(collection.songIds))}>{selected.size === tracks.length ? "Clear all" : "Select all"}</button><span>{selected.size} selected</span><IconButton label="Play selected next" disabled={!selected.size} onClick={() => { selected.forEach(playNext); toast(`${selected.size} songs added to queue`); }}><ListPlus size={19} /></IconButton><IconButton label="More selected actions" disabled={!selected.size} onClick={() => {
-        const name = window.prompt("Create a playlist from the selected songs", `${collection.title} selection`);
-        if (name?.trim()) void createPlaylist(name, [...selected]).then(() => { setSelectMode(false); setSelected(new Set()); }).catch((error) => toast(error instanceof Error ? error.message : "Playlist creation failed"));
-      }}><MoreHorizontal size={19} /></IconButton></div>}
-      <div className="detail-tracklist">{visibleTracks.map((song, index) => <div className="detail-track-wrap" key={song.id}>{selectMode && <button className={`track-check ${selected.has(song.id) ? "is-checked" : ""}`} aria-label={`${selected.has(song.id) ? "Deselect" : "Select"} ${song.title}`} onClick={() => toggleSelected(song.id)}>{selected.has(song.id) && <Check size={14} />}</button>}<SongRow song={song} index={index} queueIds={collection.songIds} showAlbum={false} /></div>)}</div>
-      {visibleTracks.length === 0 && <div className="detail-no-results">No songs match “{query}”.</div>}
-      {collection.type === "Playlist" && <button className="mixit-banner" onClick={() => router.push("/settings/audio-lab#transitions")}><Sparkles size={22} /><div><strong>Mix It</strong><p>Shape the transitions between these songs.</p></div><span>Open Audio Lab</span></button>}
-      <section className="detail-more"><SectionHeader title="Keep listening" eyebrow="MORE LIKE THIS" /><div className="media-grid">{collections.filter((item) => item.id !== collection.id).slice(0, 5).map((item) => <CollectionCard key={item.id} collection={item} />)}</div></section>
-      <footer className="detail-footer"><span>{collection.year}</span><span>{tracks.length} songs, {formatTime(totalDuration)}</span></footer>
+  return <main className="noct-collection" style={{ "--collection-accent": collection.accent } as React.CSSProperties}>
+    <div className="noct-collection-wash" aria-hidden="true"><Artwork variant={collection.cover} src={collection.artworkUrl} title="" /></div>
+    <header className="noct-collection-top"><IconButton label="Go back" onClick={() => router.back()}><ArrowLeft size={21} /></IconButton><span>{collection.sourceLabel}</span><IconButton label="Collection options" onClick={() => playable[0] && openSongMenu(playable[0].id)}><MoreHorizontal size={21} /></IconButton></header>
+    <div className="noct-collection-layout">
+      <motion.aside className="noct-collection-info" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
+        <motion.div className="noct-collection-cover" layoutId={`cover-${collection.id}`} whileHover={{ rotateY: -3, rotateX: 2 }}><Artwork variant={collection.cover} src={collection.artworkUrl} title={`${collection.title} cover`} rounded /></motion.div>
+        <span className="noct-collection-type">Album · {collection.year}</span><h1>{collection.title}</h1><Link className="noct-collection-artist" href={`/artist/${collection.artistId}`}><Artwork variant={collection.cover} src={collection.artworkUrl} title="" rounded /><span>{collection.artist}</span></Link>
+        <p className="noct-collection-description">{collection.description}</p>
+        <div className="noct-collection-actions"><button className="noct-collection-play" onClick={playAll}>{collectionPlaying ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}<span>{collectionPlaying ? "Pause" : "Play"}</span></button><IconButton label={shuffle ? "Disable shuffle" : "Shuffle collection"} className={shuffle ? "is-active" : ""} onClick={() => { toggleShuffle(); if (!collectionPlaying) playAll(); }}><Shuffle size={20} /></IconButton><IconButton label={saved ? "Remove from library" : "Save to library"} className={saved ? "is-liked" : ""} onClick={() => {
+          if (savedPlaylist) void deletePlaylist(savedPlaylist.id).catch((reason) => toast(reason instanceof Error ? reason.message : "Remove failed"));
+          else void createPlaylist(collection.title, playable.map((song) => song.id)).catch((reason) => toast(reason instanceof Error ? reason.message : "Save failed"));
+        }}><Heart size={20} fill={saved ? "currentColor" : "none"} /></IconButton>{collection.id === "mochy-offline" && <a className="icon-button" aria-label="Download collection as ZIP" href={`/api/collections/${collection.id}/download`} download><ArrowDownToLine size={19} /></a>}</div>
+      </motion.aside>
+      <motion.section className="noct-collection-tracks" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .08 }}>
+        <header><div><h2>Tracks</h2><p>{playable.length} playable · {tracks.length - playable.length} unavailable</p></div><span>{tracks.length} tracks · {Math.round(totalDuration / 60)} min</span></header>
+        <div className="noct-collection-tools"><button onClick={() => { setSearchOpen((value) => !value); setQuery(""); }}><Search size={16} />{searchOpen ? "Close search" : "Find a track"}</button><button className={selectMode ? "is-active" : ""} onClick={() => { setSelectMode((value) => !value); setSelected(new Set()); }}>{selectMode ? "Done" : "Select"}</button></div>
+        <AnimatePresence>{searchOpen && <motion.label className="noct-collection-search" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 46 }} exit={{ opacity: 0, height: 0 }}><Search size={16} /><input autoFocus placeholder={`Find in ${collection.title}`} value={query} onChange={(event) => setQuery(event.target.value)} /><button aria-label="Clear" onClick={() => setQuery("")}><X size={15} /></button></motion.label>}</AnimatePresence>
+        {selectMode && <div className="noct-selection-bar"><button onClick={() => setSelected(selected.size === playable.length ? new Set() : new Set(playable.map((song) => song.id)))}>{selected.size === playable.length ? "Clear all" : "Select all"}</button><span>{selected.size} selected</span><IconButton label="Play selected next" disabled={!selected.size} onClick={() => { selected.forEach(playNext); toast(`${selected.size} songs added to queue`); }}><ListPlus size={18} /></IconButton><button disabled={!selected.size} onClick={() => { const name = window.prompt("Playlist name", `${collection.title} selection`); if (name?.trim()) void createPlaylist(name, [...selected]).then(() => { setSelectMode(false); setSelected(new Set()); }); }}>New playlist</button></div>}
+        <div className="noct-album-track-list">{visibleTracks.map((song, index) => <div className="noct-album-track-wrap" key={song.id}>{selectMode && <button className={`track-check ${selected.has(song.id) ? "is-checked" : ""}`} disabled={!song.audioUrl} aria-label={`${selected.has(song.id) ? "Deselect" : "Select"} ${song.title}`} onClick={() => toggleSelected(song.id)}>{selected.has(song.id) && <Check size={14} />}</button>}<SongRow song={song} index={index} queueIds={playable.map((item) => item.id)} showAlbum={false} /></div>)}</div>
+        {!visibleTracks.length && <div className="noct-empty-filter">No songs match “{query}”.</div>}
+        <footer><span>{collection.year}</span><span>{tracks.length} songs, {formatTime(totalDuration)}</span></footer>
+      </motion.section>
     </div>
   </main>;
 }

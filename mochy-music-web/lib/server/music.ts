@@ -1,8 +1,8 @@
-import type { CatalogResponse, CatalogSection, MusicSearchResponse, Song } from "@/lib/data";
+import type { CatalogResponse, CatalogSection, CollectionDetail, MusicSearchResponse, Song } from "@/lib/data";
 
 const AUDIUS = "https://api.audius.co/v1";
 const ITUNES = "https://itunes.apple.com";
-const APP_NAME = "MochyMusic";
+const APP_NAME = "Nocturne";
 const accents = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#22c55e", "#eab308"];
 
 type AudiusTrack = {
@@ -34,6 +34,9 @@ type AppleTrack = {
   primaryGenreName?: string;
   releaseDate?: string;
   isStreamable?: boolean;
+  trackNumber?: number;
+  wrapperType?: string;
+  collectionType?: string;
 };
 
 function clean(value: unknown, fallback: string, maximum = 180) {
@@ -71,10 +74,12 @@ export function normalizeAudius(track: AudiusTrack): Song | null {
 }
 
 export function normalizeApple(track: AppleTrack): Song | null {
-  if (!track.trackId || !track.trackName || !track.artistName || !track.previewUrl || track.isStreamable === false) return null;
+  if (!track.trackId || !track.trackName || !track.artistName) return null;
   const id = `apple-${track.trackId}`;
+  const playable = Boolean(track.previewUrl) && track.isStreamable !== false;
   let artworkUrl = track.artworkUrl100?.replace("http://", "https://");
-  if (artworkUrl) artworkUrl = artworkUrl.replace(/\/100x100bb\.(jpg|png)/, "/600x600bb.$1");
+  if (artworkUrl) artworkUrl = artworkUrl.replace(/\/100x100bb\.(jpg|png)/, "/1200x1200bb.$1");
+  const originalDuration = track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : undefined;
   return {
     id,
     title: clean(track.trackName, "Untitled track"),
@@ -82,24 +87,26 @@ export function normalizeApple(track: AppleTrack): Song | null {
     artistId: `apple-artist-${track.artistId ?? "unknown"}`,
     album: clean(track.collectionName, "Apple Music release", 160),
     collectionId: `apple-collection-${track.collectionId ?? track.trackId}`,
-    duration: 30,
-    originalDuration: track.trackTimeMillis ? Math.round(track.trackTimeMillis / 1000) : undefined,
+    duration: playable ? 30 : originalDuration ?? 0,
+    originalDuration,
     cover: "static",
     accent: accentFor(id),
-    audioUrl: `/api/music/stream/apple/${track.trackId}`,
+    audioUrl: playable ? `/api/music/stream/apple/${track.trackId}` : "",
     mediaKind: "apple",
     mimeType: "audio/mp4",
     artworkUrl,
-    playbackType: "preview",
-    sourceLabel: "Apple · 30-second preview",
+    playbackType: playable ? "preview" : "unavailable",
+    sourceLabel: playable ? "Apple · 30-second preview" : "Apple · Preview unavailable",
     externalUrl: track.trackViewUrl?.replace("http://", "https://") ?? "https://music.apple.com",
     genre: track.primaryGenreName,
+    releaseDate: track.releaseDate,
+    trackNumber: track.trackNumber,
   };
 }
 
 async function providerJson<T>(url: string, revalidate: number): Promise<T> {
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "MochyMusic/2.0" },
+    headers: { Accept: "application/json", "User-Agent": "Nocturne/2.0" },
     next: { revalidate },
     signal: AbortSignal.timeout(12_000),
   });
@@ -151,14 +158,14 @@ async function audiusTracks(path: string, revalidate = 300) {
 async function appleTracks(query: string, limit: number, revalidate = 900) {
   const parameters = new URLSearchParams({ term: query, media: "music", entity: "song", country: "IN", limit: String(limit), explicit: "yes" });
   const payload = await providerJson<{ results?: AppleTrack[] }>(`${ITUNES}/search?${parameters}`, revalidate);
-  return (payload.results ?? []).map(normalizeApple).filter((song): song is Song => Boolean(song));
+  return (payload.results ?? []).map(normalizeApple).filter((song): song is Song => Boolean(song?.audioUrl));
 }
 
 export function fallbackSection(): CatalogSection {
   const songs: Song[] = Array.from({ length: 4 }, (_, index) => ({
     id: `mochy-ambient-${index + 1}`,
     title: ["Solaris", "Nightcall", "Velvet Static", "Golden Hour"][index],
-    artist: "Mochy Sound Lab",
+    artist: "Nocturne Sound Lab",
     artistId: "mochy-sound-lab",
     album: "Original offline soundscapes",
     collectionId: "mochy-offline",
@@ -169,9 +176,9 @@ export function fallbackSection(): CatalogSection {
     videoUrl: `/api/media/visual-${index + 1}-720.webm`,
     mediaKind: "demo",
     playbackType: "full",
-    sourceLabel: "Mochy · Original offline soundscape",
+    sourceLabel: "Nocturne · Original offline soundscape",
   }));
-  return { id: "offline", title: "Offline soundscapes", subtitle: "Original Mochy audio · Available without a provider", songs };
+  return { id: "offline", title: "Offline soundscapes", subtitle: "Original Nocturne audio · Available without a provider", songs };
 }
 
 export async function getHomeCatalog(): Promise<CatalogResponse> {
@@ -212,6 +219,33 @@ export async function searchMusic(query: string): Promise<MusicSearchResponse> {
     songs.push(song);
   }
   return { query: normalized, songs, warnings };
+}
+
+export async function getAppleCollection(collectionId: string): Promise<CollectionDetail> {
+  if (!/^\d{1,20}$/.test(collectionId)) throw new Error("Invalid Apple collection ID");
+  const payload = await providerJson<{ results?: AppleTrack[] }>(`${ITUNES}/lookup?id=${collectionId}&entity=song&limit=200&country=IN`, 900);
+  const results = payload.results ?? [];
+  const album = results.find((item) => item.collectionType === "Album" || item.wrapperType === "collection");
+  const songs = results.filter((item) => item.trackId && item.trackName).map(normalizeApple).filter((song): song is Song => Boolean(song))
+    .sort((a, b) => (a.trackNumber ?? 999) - (b.trackNumber ?? 999));
+  if (!album && !songs.length) throw new Error("Apple collection not found");
+  const first = songs[0];
+  const title = clean(album?.collectionName ?? first?.album, "Apple Music album", 160);
+  let artworkUrl = album?.artworkUrl100?.replace("http://", "https://") ?? first?.artworkUrl;
+  if (artworkUrl) artworkUrl = artworkUrl.replace(/\/100x100bb\.(jpg|png)/, "/1200x1200bb.$1");
+  return {
+    id: `apple-collection-${collectionId}`,
+    title,
+    artist: clean(album?.artistName ?? first?.artist, "Unknown artist"),
+    artistId: `apple-artist-${album?.artistId ?? first?.artistId.replace("apple-artist-", "") ?? "unknown"}`,
+    year: (album?.releaseDate ?? first?.releaseDate ?? "").slice(0, 4) || "Apple Music",
+    artworkUrl,
+    cover: "static",
+    accent: first?.accent ?? accentFor(collectionId),
+    description: "Album metadata and track availability from Apple. Available tracks play their official 30-second previews; Nocturne does not present them as full subscription streams.",
+    songs,
+    sourceLabel: "Apple Music · Preview catalog",
+  };
 }
 
 export async function applePreviewUrl(trackId: string) {

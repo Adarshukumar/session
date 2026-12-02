@@ -21,7 +21,7 @@ await check("state and security headers", async () => {
   assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.ok(Array.isArray(body.importedSongs));
-  originalFavorite = body.favorites.includes("royalty");
+  originalFavorite = body.favorites.includes("mochy-ambient-1");
 });
 await check("full media and HEAD metadata", async () => {
   const head = await request("/api/media/ambient-1.mp3", { method: "HEAD" });
@@ -66,26 +66,26 @@ await check("state validation rejects malformed data", async () => {
   assert.equal(invalid.status, 400);
 });
 await check("favorite round trip", async () => {
-  const first = await json("/api/favorites/royalty", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorite: !originalFavorite }) });
+  const first = await json("/api/favorites/mochy-ambient-1", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorite: !originalFavorite }) });
   assert.equal(first.response.status, 200);
-  assert.equal(first.body.favorites.includes("royalty"), !originalFavorite);
-  const restored = await json("/api/favorites/royalty", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorite: originalFavorite }) });
-  assert.equal(restored.body.favorites.includes("royalty"), originalFavorite);
+  assert.equal(first.body.favorites.includes("mochy-ambient-1"), !originalFavorite);
+  const restored = await json("/api/favorites/mochy-ambient-1", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorite: originalFavorite }) });
+  assert.equal(restored.body.favorites.includes("mochy-ambient-1"), originalFavorite);
 });
 await check("history recording", async () => {
-  const { response, body } = await json("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ songId: "royalty", position: 4.25, completed: false }) });
+  const { response, body } = await json("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ songId: "mochy-ambient-1", position: 4.25, completed: false }) });
   assert.equal(response.status, 201);
-  assert.equal(body.history[0].songId, "royalty");
+  assert.equal(body.history[0].songId, "mochy-ambient-1");
   assert.equal(body.history[0].position, 4.25);
 });
 await check("playlist create, update, and delete", async () => {
-  const created = await json("/api/playlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "API verification", songIds: ["royalty"] }) });
+  const created = await json("/api/playlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "API verification", songIds: ["mochy-ambient-1"] }) });
   assert.equal(created.response.status, 201);
   const playlist = created.body.playlists.find((item) => item.name === "API verification");
   assert.ok(playlist); playlistId = playlist.id;
-  const updated = await json(`/api/playlists/${playlistId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "API verified", songIds: ["starboy", "royalty", "starboy"] }) });
+  const updated = await json(`/api/playlists/${playlistId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "API verified", songIds: ["mochy-ambient-2", "mochy-ambient-1", "mochy-ambient-2"] }) });
   assert.equal(updated.response.status, 200);
-  assert.deepEqual(updated.body.playlists.find((item) => item.id === playlistId).songIds, ["starboy", "royalty"]);
+  assert.deepEqual(updated.body.playlists.find((item) => item.id === playlistId).songIds, ["mochy-ambient-2", "mochy-ambient-1"]);
   const removed = await json(`/api/playlists/${playlistId}`, { method: "DELETE" });
   assert.equal(removed.response.status, 200);
   assert.ok(!removed.body.playlists.some((item) => item.id === playlistId));
@@ -124,6 +124,47 @@ await check("capability manifest distinguishes external services", async () => {
   assert.equal(body.local.videoPlayback, true);
   assert.equal(body.external.youtube.configured, false);
   assert.match(body.external.cloudSync.reason, /not a synchronized account/);
+});
+await check("catalog failures remain explicit and keep original offline media", async () => {
+  const { response, body } = await json("/api/music/home");
+  assert.equal(response.status, 200);
+  assert.ok(body.sections.some((section) => section.id === "offline" && section.songs.length === 4));
+  assert.ok(body.sections.flatMap((section) => section.songs).every((song) => song.sourceLabel.includes("Nocturne") || song.mediaKind !== "demo"));
+  const invalid = await json("/api/music/search?q=%20");
+  assert.equal(invalid.response.status, 400);
+});
+await check("lyrics never fabricate a result when providers are unavailable", async () => {
+  const invalid = await json("/api/music/lyrics");
+  assert.equal(invalid.response.status, 400);
+  const { response, body } = await json("/api/music/lyrics?title=Definitely%20Not%20A%20Real%20Song&artist=No%20Such%20Artist&duration=100");
+  if (response.status === 200) assert.ok(body.syncedLyrics || body.plainLyrics);
+  else { assert.equal(response.status, 404); assert.ok(body.error.providers.length >= 1); }
+});
+await check("dynamic collection rejects invalid provider identifiers", async () => {
+  const { response, body } = await json("/api/music/collection/not-a-collection");
+  assert.equal(response.status, 404);
+  assert.equal(body.error.code, "COLLECTION_NOT_FOUND");
+});
+await check("translation validates payloads and exposes upstream failure", async () => {
+  const invalid = await json("/api/music/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: "not-lines", target: "en" }) });
+  assert.equal(invalid.response.status, 400);
+  const language = await json("/api/music/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: ["Fixture line"], target: "not-a-language" }) });
+  assert.equal(language.response.status, 400);
+  const translated = await json("/api/music/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: ["Fixture line"], target: "en" }) });
+  if (translated.response.status === 200) assert.deepEqual(translated.body.lines, ["Fixture line"]);
+  else { assert.equal(translated.response.status, 502); assert.equal(translated.body.error.code, "TRANSLATION_UNAVAILABLE"); }
+});
+await check("backup rejects malformed versions without mutating state", async () => {
+  const before = (await json("/api/state")).body;
+  const exported = await json("/api/backup");
+  assert.equal(exported.response.status, 200);
+  assert.equal(exported.body.version, 1);
+  assert.ok(Array.isArray(exported.body.history));
+  const rejected = await json("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: 999, favorites: [] }) });
+  assert.equal(rejected.response.status, 400);
+  const after = (await json("/api/state")).body;
+  assert.deepEqual(after.favorites, before.favorites);
+  assert.deepEqual(after.playlists, before.playlists);
 });
 
 const report = { date: new Date().toISOString(), base, passed: results.filter((item) => item.status === "passed").length, failed: results.filter((item) => item.status === "failed").length, results };

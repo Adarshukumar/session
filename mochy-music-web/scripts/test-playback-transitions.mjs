@@ -11,13 +11,13 @@ async function check(name, operation) { try { await operation(); results.push({ 
 async function setRange(locator, value) { await locator.evaluate((input, next) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, String(next)); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); }, value); }
 const active = "audio[data-active='true']";
 const initial = await fetch(`${base}/api/state`).then((response) => response.json());
-await fetch(`${base}/api/state`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences: { ...initial.preferences, repeat: "off", crossfade: 0 } }) });
+await fetch(`${base}/api/state`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences: { ...initial.preferences, repeat: "off", crossfade: 0 }, playback: { queue: ["mochy-ambient-1", "mochy-ambient-2", "mochy-ambient-3", "mochy-ambient-4"], currentSongId: "mochy-ambient-1", currentTime: 0 } }) });
 await page.goto(`${base}/settings/audio-lab`, { waitUntil: "domcontentloaded" });
 await page.getByRole("slider", { name: "Crossfade seconds" }).waitFor();
 
 await check("two-deck crossfade overlaps and transfers active source", async () => {
   await setRange(page.getByRole("slider", { name: "Crossfade seconds" }), 3);
-  if (await page.locator(active).evaluate((audio) => audio.paused)) await page.locator(".mini-player").getByRole("button", { name: "Play", exact: true }).click();
+  if (await page.locator(active).evaluate((audio) => audio.paused)) await page.locator(".noct-player-dock").getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(() => { const audio = document.querySelector("audio[data-active='true']"); return audio && !audio.paused && audio.readyState >= 3; });
   const before = await page.locator(active).evaluate((audio) => ({ source: audio.currentSrc, deck: audio.getAttribute("data-deck") }));
   await page.locator(active).evaluate((audio) => { audio.currentTime = audio.duration - 3.15; });
@@ -31,14 +31,14 @@ await check("two-deck crossfade overlaps and transfers active source", async () 
 });
 await check("repeat-one restarts the same real source after ended", async () => {
   await setRange(page.getByRole("slider", { name: "Crossfade seconds" }), 0);
-  if (!await page.locator(active).evaluate((audio) => audio.paused)) await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
+  if (!await page.locator(active).evaluate((audio) => audio.paused)) await page.locator(".noct-player-dock").getByRole("button", { name: "Pause", exact: true }).click();
   await page.getByRole("button", { name: /Open player for/ }).click();
   for (let index = 0; index < 3; index += 1) {
     if (await page.getByRole("button", { name: "Repeat one", exact: true }).count()) break;
     const button = page.locator(".full-player").getByRole("button", { name: /Repeat (off|all)/ }).first();
     await button.click();
   }
-  await page.getByRole("button", { name: "Repeat one", exact: true }).waitFor();
+  await page.locator(".full-player").getByRole("button", { name: "Repeat one", exact: true }).waitFor();
   await page.locator(".full-player").getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector("audio[data-active='true']")?.paused);
   const source = await page.locator(active).evaluate((audio) => audio.currentSrc);
@@ -49,7 +49,7 @@ await check("repeat-one restarts the same real source after ended", async () => 
     if (await page.getByRole("button", { name: "Repeat off", exact: true }).count()) break;
     await page.locator(".full-player").getByRole("button", { name: /Repeat (one|all)/ }).first().click();
   }
-  await page.getByRole("button", { name: "Repeat off", exact: true }).waitFor();
+  await page.locator(".full-player").getByRole("button", { name: "Repeat off", exact: true }).waitFor();
   let persistedRepeat = "";
   for (let attempt = 0; attempt < 30 && persistedRepeat !== "off"; attempt += 1) {
     persistedRepeat = await fetch(`${base}/api/state`, { cache: "no-store" }).then((response) => response.json()).then((state) => state.preferences.repeat);

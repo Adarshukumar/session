@@ -1,0 +1,12 @@
+{
+  "name": "Nocturne — Music after dark",
+  "short_name": "Nocturne",
+  "description": "A source-honest music player for discovery, local media, lyrics, video, and your library.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "icons": [
+    { "src": "/nocturne-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

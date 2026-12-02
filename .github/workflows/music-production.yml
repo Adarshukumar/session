@@ -105,5 +105,7 @@ jobs:
           git add "$destination"
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Publish production evidence ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT:-1} [skip ci]"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git restore docs/reports/vercel-smoke.json docs/reports/music-home-desktop.png docs/reports/music-home-mobile.png docs/reports/music-search-desktop.png docs/reports/music-search-mobile.png
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

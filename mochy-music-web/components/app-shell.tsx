@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { Compass, Heart, Home, Library, ListMusic, Pause, Play, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, UserRound, Volume2, VolumeX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Artwork } from "./artwork";
@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const immersive = pathname.startsWith("/onboarding") || pathname.startsWith("/recap") || pathname.startsWith("/rewrap") || pathname.startsWith("/tv");
   if (immersive) return <>{children}<FullPlayer /><SongMenu /><ToastViewport /></>;
   return <div className="noct-app" style={{ "--noct-accent": preferences.accent, "--page-accent": currentSong.accent } as React.CSSProperties}>
-    <NavigationRail /><div className="noct-workspace"><AnimatePresence mode="wait"><motion.div key={pathname} className="noct-route" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .2, ease: "easeOut" }}>{children}</motion.div></AnimatePresence></div>
+    <NavigationRail /><div className="noct-workspace"><motion.div key={pathname} className="noct-route" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .2, ease: "easeOut" }}>{children}</motion.div></div>
     <PlayerDock /><MobileNavigation /><FullPlayer /><SongMenu /><ToastViewport />
   </div>;
 }

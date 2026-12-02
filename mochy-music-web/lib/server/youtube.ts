@@ -414,7 +414,19 @@ export async function youtubeStream(id: string, kind: StreamKind = "audio", qual
   const cached = streamCache.get(key);
   if (cached && cached.expires > Date.now() + 60_000) return { url: new URL(cached.url), headers: cached.headers };
   const youtube = await youtubeClient();
-  const format = await resolveYoutubeFormat(youtube, id, kind, normalizedQuality);
+  let format: { url: string; client: StreamClient };
+  try {
+    format = await resolveYoutubeFormat(youtube, id, kind, normalizedQuality);
+  } catch (primaryError) {
+    try {
+      const { youtubeOnesieUrl } = await import("./youtube-onesie");
+      format = { url: await youtubeOnesieUrl(youtube, id, kind, normalizedQuality, mintWebPoToken), client: "WEB" };
+    } catch (onesieError) {
+      const primary = primaryError instanceof Error ? primaryError.message : "player unavailable";
+      const onesie = onesieError instanceof Error ? onesieError.message.slice(0, 160) : "Onesie unavailable";
+      throw new Error(`${primary}; ONESIE: ${onesie}`);
+    }
+  }
   if (!format.url || !/^https:\/\/[^/]*googlevideo\.com\//.test(format.url)) throw new Error("YouTube did not supply a playable media URL");
   const headers = youtubeStreamHeaders(format.client);
   streamCache.set(key, { url: format.url, expires: Date.now() + 4 * 60 * 60 * 1000, headers });

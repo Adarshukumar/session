@@ -1,0 +1,135 @@
+{
+  "date": "2026-12-02T21:14:04.238Z",
+  "base": "https://mochy-music.vercel.app",
+  "mode": "live-providers",
+  "passed": 8,
+  "failed": 3,
+  "results": [
+    {
+      "name": "public redesigned UI and source capabilities",
+      "status": "passed",
+      "detail": {
+        "status": 200,
+        "sources": [
+          "youtube",
+          "audius",
+          "apple"
+        ]
+      }
+    },
+    {
+      "name": "live home catalog has full tracks and honest previews",
+      "status": "passed",
+      "detail": {
+        "sections": 8,
+        "tracks": 80,
+        "full": 51,
+        "previews": 29,
+        "warnings": []
+      }
+    },
+    {
+      "name": "live search finds Blinding Lights by The Weeknd",
+      "status": "passed",
+      "detail": {
+        "results": 9,
+        "match": {
+          "id": "apple-1499386265",
+          "title": "Blinding Lights",
+          "artist": "The Weeknd",
+          "source": "Apple · 30-second preview"
+        }
+      }
+    },
+    {
+      "name": "Audius and Apple streams return exact range bytes",
+      "status": "passed",
+      "detail": [
+        {
+          "provider": "audius",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/11953218",
+          "type": "audio/mpeg"
+        },
+        {
+          "provider": "apple",
+          "status": 206,
+          "bytes": 1024,
+          "contentRange": "bytes 0-1023/974934",
+          "type": "audio/x-m4p"
+        }
+      ]
+    },
+    {
+      "name": "YouTube audio, synchronized visual, and artwork return real provider bytes",
+      "status": "failed",
+      "error": "audio: 503 YouTube media unavailable (VISIONOS: Streaming data not available; YTMUSIC: Streaming data not available; WEB: Streaming data not available; WEB_CREATOR: Streaming data not available; ANDROID_VR: Streaming data not available; TV_EMBEDDED: This video is unavailable; TV: Streaming data not available; YTSTUDIO_ANDROID: Request to https://www.youtube.com/youtubei/v1/player?prettyPrint=false&alt=json f"
+    },
+    {
+      "name": "every Home catalog row returns playable audio bytes",
+      "status": "failed",
+      "error": "30/80 unavailable: [{\"id\":\"youtube:IHFbmRvvlBA\",\"title\":\"Top Hits Music Radio Mix\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:ic3fHHK86jY\",\"title\":\"Playlist Of Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:6DLAY182o8U\",\"title\":\"Best Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:msFM-_wEJNA\",\"title\":\"Playlist Of Todays Top HIts\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:9KZfbOm6xFI\",\"title\":\"Playlist Of Top Hits\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:I7MU2I0cj2k\",\"title\":\"Songs Of Top Hits List\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:ubN22elxNCQ\",\"title\":\"Top Hits Music Mix\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419},{\"id\":\"youtube:Wqq356ZxX3U\",\"title\":\"Top Hits Music Mix\",\"provider\":\"youtube\",\"status\":503,\"bytes\":419}]"
+    },
+    {
+      "name": "desktop Home renders and plays a real track",
+      "status": "passed",
+      "detail": {
+        "cards": 78,
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/audius/mRqz49r",
+          "paused": false,
+          "time": 0.424,
+          "duration": 298.76,
+          "ready": 3
+        }
+      }
+    },
+    {
+      "name": "Search UI plays the actual Apple preview",
+      "status": "passed",
+      "detail": {
+        "results": 5,
+        "audio": {
+          "src": "https://mochy-music.vercel.app/api/music/stream/apple/1499386265",
+          "paused": false,
+          "time": 0.415142,
+          "duration": 30.000998,
+          "ready": 4
+        }
+      }
+    },
+    {
+      "name": "seeking, likes, playlists, import, and imported playback",
+      "status": "passed",
+      "detail": {
+        "likedVisible": true,
+        "playlistCreatedAndDeleted": true,
+        "importedAudio": {
+          "src": "blob:https://mochy-music.vercel.app/59b62741-b934-4f6f-bed5-d6963b908e12",
+          "paused": false,
+          "time": 0.417959,
+          "duration": 48.13,
+          "ready": 4
+        },
+        "restoredAfterReload": true
+      }
+    },
+    {
+      "name": "mobile Home, Search, and player fit without horizontal overflow",
+      "status": "failed",
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Apple previews', exact: true })\n    - locator resolved to <button class=\"\">Apple previews</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not stable\n    - retrying click action\n    - waiting 20ms\n    - waiting for element to be visible, enabled and stable\n    - element is not stable\n  - retrying click action\n    - waiting 100ms\n    - waiting for element to be visible, enabled and stable\n  - element was detached from the DOM, retrying\n"
+    },
+    {
+      "name": "no browser application errors",
+      "status": "passed",
+      "detail": {
+        "networkWarnings": [
+          "Failed to load resource: the server responded with a status of 502 ()"
+        ]
+      }
+    }
+  ],
+  "cleanupErrors": [],
+  "cleanupWarnings": []
+}

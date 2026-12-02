@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { YTNodes } from "youtubei.js";
-import { normalizeYoutubeAlbum, youtubeSong, youtubeVideoFormat } from "../lib/server/youtube.ts";
+import { normalizeYoutubeAlbum, resolveYoutubeFormat, youtubeSong, youtubeVideoFormat } from "../lib/server/youtube.ts";
 import { getVideoUrl } from "../lib/data.ts";
 
 const song = new YTNodes.MusicResponsiveListItem({
@@ -73,6 +73,18 @@ const formats = {
 };
 await youtubeVideoFormat(formats, "dQw4w9WgXcQ", 720);
 assert.deepEqual(formatRequests.map((request) => request.options.quality), ["720p", "360p"]);
-assert.ok(formatRequests.every((request) => request.options.type === "video+audio" && request.options.format === "mp4"));
+assert.ok(formatRequests.every((request) => request.options.type === "video" && request.options.format === "mp4" && request.options.client === "VISIONOS"));
 await assert.rejects(() => youtubeVideoFormat({ getStreamingData: async () => { throw new Error("LOGIN_REQUIRED"); } }, "dQw4w9WgXcQ", 720), /LOGIN_REQUIRED/);
-console.log("PASS YouTube quality labels, combined audio/video selection, 360p fallback, and non-format error propagation");
+console.log("PASS YouTube VISIONOS quality labels, muted visual selection, 360p fallback, and non-format error propagation");
+
+const clientWalk = [];
+const resolved = await resolveYoutubeFormat({
+  getStreamingData: async (id, options) => {
+    clientWalk.push(options.client);
+    if (options.client === "VISIONOS") throw new Error("Streaming data not available");
+    return { url: "https://rr1.googlevideo.com/fixture" };
+  },
+}, "dQw4w9WgXcQ", "audio", 720);
+assert.equal(resolved.url, "https://rr1.googlevideo.com/fixture");
+assert.deepEqual(clientWalk, ["VISIONOS", "YTMUSIC"]);
+console.log("PASS Mochy-compatible VISIONOS-first client walk falls through unavailable stream responses");

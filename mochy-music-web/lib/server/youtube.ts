@@ -138,14 +138,35 @@ export function normalizeYoutubeAlbum(album: YTMusic.Album, browseId: string) {
   };
 }
 
-export async function youtubeVideoFormat(youtube: Innertube, id: string, quality: number) {
+type StreamClient = "VISIONOS" | "YTMUSIC" | "WEB" | "WEB_CREATOR" | "ANDROID_VR" | "TV_EMBEDDED" | "TV" | "YTSTUDIO_ANDROID";
+const streamClients: StreamClient[] = ["VISIONOS", "YTMUSIC", "WEB", "WEB_CREATOR", "ANDROID_VR", "TV_EMBEDDED", "TV", "YTSTUDIO_ANDROID"];
+
+export async function youtubeVideoFormat(youtube: Innertube, id: string, quality: number, client: StreamClient = "VISIONOS") {
   const normalizedQuality = quality === 360 ? 360 : 720;
   try {
-    return await youtube.getStreamingData(id, { type: "video+audio", format: "mp4", quality: `${normalizedQuality}p`, client: "WEB" });
+    // The visual element is muted and synchronized to Adu's independent audible stream.
+    return await youtube.getStreamingData(id, { type: "video", format: "mp4", quality: `${normalizedQuality}p`, client });
   } catch (error) {
     if (normalizedQuality !== 720 || !(error instanceof Error && /No matching formats/i.test(error.message))) throw error;
-    return youtube.getStreamingData(id, { type: "video+audio", format: "mp4", quality: "360p", client: "WEB" });
+    return youtube.getStreamingData(id, { type: "video", format: "mp4", quality: "360p", client });
   }
+}
+
+export async function resolveYoutubeFormat(youtube: Innertube, id: string, kind: StreamKind, quality: number) {
+  const failures: string[] = [];
+  // This mirrors Mochy's working native order: VISIONOS first, then web and device fallbacks.
+  for (const client of streamClients) {
+    try {
+      const format = kind === "audio"
+        ? await youtube.getStreamingData(id, { type: "audio", format: "mp4", quality: "best", client })
+        : await youtubeVideoFormat(youtube, id, quality, client);
+      if (format.url) return format;
+      failures.push(`${client}: no media URL`);
+    } catch (error) {
+      failures.push(`${client}: ${error instanceof Error ? error.message.slice(0, 100) : "stream unavailable"}`);
+    }
+  }
+  throw new Error(`YouTube media unavailable (${failures.join("; ")})`);
 }
 
 export async function youtubeStream(id: string, kind: StreamKind = "audio", quality = 720) {
@@ -155,9 +176,7 @@ export async function youtubeStream(id: string, kind: StreamKind = "audio", qual
   const cached = streamCache.get(key);
   if (cached && cached.expires > Date.now() + 60_000) return new URL(cached.url);
   const youtube = await youtubeClient();
-  const format = kind === "audio"
-    ? await youtube.getStreamingData(id, { type: "audio", format: "mp4", quality: "best", client: "WEB" })
-    : await youtubeVideoFormat(youtube, id, normalizedQuality);
+  const format = await resolveYoutubeFormat(youtube, id, kind, normalizedQuality);
   if (!format.url || !/^https:\/\/[^/]*googlevideo\.com\//.test(format.url)) throw new Error("YouTube did not supply a playable media URL");
   streamCache.set(key, { url: format.url, expires: Date.now() + 4 * 60 * 60 * 1000 });
   if (streamCache.size > 100) {

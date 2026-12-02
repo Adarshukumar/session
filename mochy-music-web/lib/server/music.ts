@@ -139,7 +139,7 @@ export async function audiusStreamSources(trackId: string): Promise<URL[]> {
     }
   }
   if (!candidates.length) throw new Error("Audius did not provide a playable stream");
-  return candidates.slice(0, 4);
+  return candidates.slice(0, 6);
 }
 
 async function audiusTracks(path: string, revalidate = 300) {

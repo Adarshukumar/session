@@ -93,11 +93,11 @@ try {
   await check("public redesigned UI and source capabilities", async () => {
     const response = await fetch(`${base}/`, { cache: "no-store" });
     const html = await response.text();
-    if (!response.ok || !html.includes("Good to see you") || !html.includes("Search real artists")) throw new Error(`Unexpected UI response ${response.status}`);
+    if (!response.ok || !html.includes("Adu") || !html.includes("noct-app")) throw new Error(`Unexpected UI response ${response.status}`);
     const capabilities = (await api("/api/capabilities")).body;
-    if (!capabilities.catalog?.audius?.configured || capabilities.catalog?.apple?.durationSeconds !== 30 || capabilities.catalog?.commercialSubstitutions !== false) throw new Error("Music source contract is missing");
+    if (!capabilities.catalog?.youtubeMusic?.configured || !capabilities.catalog?.audius?.configured || capabilities.catalog?.apple?.durationSeconds !== 30 || capabilities.catalog?.commercialSubstitutions !== false) throw new Error("Music source contract is missing");
     snapshot = (await api("/api/state")).body;
-    return { status: response.status, sources: ["audius", "apple"] };
+    return { status: response.status, sources: ["youtube", "audius", "apple"] };
   });
 
   await check(online ? "live home catalog has full tracks and honest previews" : "provider outage returns honest offline catalog", async () => {
@@ -105,6 +105,7 @@ try {
     const songs = catalog.sections.flatMap((section) => section.songs);
     if (!songs.length) throw new Error("Catalog is empty");
     if (online) {
+      if (!songs.some((song) => song.mediaKind === "youtube" && song.playbackType === "full" && song.duration > 30)) throw new Error("No full-length YouTube Music tracks");
       if (!songs.some((song) => song.mediaKind === "audius" && song.playbackType === "full" && song.duration > 30)) throw new Error("No full-length Audius tracks");
       if (!songs.some((song) => song.mediaKind === "apple" && song.playbackType === "preview" && song.duration === 30)) throw new Error("No labelled Apple previews");
     } else if (!catalog.sections.some((section) => section.id === "offline") || !catalog.warnings.length) throw new Error("Offline fallback did not disclose provider failures");
@@ -114,7 +115,7 @@ try {
 
   await check(online ? "live search finds Blinding Lights by The Weeknd" : "offline search reports unavailable providers", async () => {
     const query = online ? "Blinding Lights The Weeknd" : "Blinding Lights";
-    const result = (await api(`/api/music/search?q=${encodeURIComponent(query)}`)).body;
+    const result = (await api(`/api/music/search?q=${encodeURIComponent(query)}${online ? "&scope=apple" : ""}`)).body;
     if (online) {
       const match = result.songs.find((song) => song.title === "Blinding Lights" && song.artist === "The Weeknd" && song.mediaKind === "apple");
       if (!match || match.playbackType !== "preview" || !match.artworkUrl) throw new Error(`Expected Apple match missing; got ${result.songs.length} results`);
@@ -136,6 +137,26 @@ try {
       evidence.push({ provider: song.mediaKind, status: response.status, bytes: bytes.length, contentRange: response.headers.get("content-range"), type: response.headers.get("content-type") });
     }
     return evidence;
+  });
+
+  if (online) await check("YouTube audio, synchronized visual, and artwork return real provider bytes", async () => {
+    const songs = catalog.sections.flatMap((section) => section.songs);
+    const song = songs.find((item) => item.mediaKind === "youtube" && item.videoUrl && item.sourceLabel.includes("official video")) ?? songs.find((item) => item.mediaKind === "youtube" && item.videoUrl);
+    if (!song?.videoUrl || !song.artworkUrl) throw new Error("No YouTube music video with artwork in Home");
+    const targets = [[song.audioUrl, "audio"], [song.videoUrl, "video"], [song.artworkUrl, "image"]];
+    const evidence = [];
+    for (const [path, kind] of targets) {
+      const response = await fetch(`${base}${path}`, { headers: { Range: "bytes=0-255" }, cache: "no-store", signal: AbortSignal.timeout(60000) });
+      if (!response.ok) throw new Error(`${kind}: ${response.status} ${(await response.text()).slice(0, 400)}`);
+      const reader = response.body?.getReader();
+      const first = reader ? await reader.read() : { value: new Uint8Array(await response.arrayBuffer()) };
+      await reader?.cancel();
+      const bytes = first.value?.byteLength ?? 0;
+      const type = response.headers.get("content-type") ?? "";
+      if (!bytes || !type.startsWith(`${kind}/`) || (kind !== "image" && response.status !== 206)) throw new Error(`${kind}: status=${response.status}, bytes=${bytes}, type=${type}`);
+      evidence.push({ kind, status: response.status, bytes, type, contentRange: response.headers.get("content-range") });
+    }
+    return { id: song.id, title: song.title, evidence };
   });
 
   await check("every Home catalog row returns playable audio bytes", async () => {
@@ -165,15 +186,15 @@ try {
     page.on("console", (message) => { if (message.type() === "error") { if (message.text().includes("Failed to load resource")) networkWarnings.push(message.text()); else browserErrors.push(message.text()); } });
     await mkdir(reportDirectory, { recursive: true });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.locator(".featured-music").waitFor({ timeout: 45000 });
+    await page.locator(".noct-hero").waitFor({ timeout: 45000 });
     const cards = await page.locator(".track-card").count();
     if (online && cards < 5) throw new Error(`Only ${cards} catalog cards rendered`);
     await page.screenshot({ path: new URL("music-home-desktop.png", reportDirectory).pathname, fullPage: true });
-    await page.locator(".featured-actions .studio-primary").click();
-    await waitForPlayback(online ? "/api/music/stream/" : "/api/media/");
+    await page.locator(online ? "[data-section-id='trending'] .track-card-main" : "[data-section-id='offline'] .track-card-main").first().click();
+    await waitForPlayback(online ? "/api/music/stream/audius/" : "/api/media/");
     const state = await audioState();
     if (online && state.duration <= 30) throw new Error(`Expected a full track, received ${state.duration}s`);
-    await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
+    await page.locator(".noct-player-dock").getByRole("button", { name: "Pause", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("audio[data-active='true']")?.paused);
     return { cards, audio: state };
   });
@@ -182,16 +203,17 @@ try {
     await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
     const input = page.getByRole("textbox", { name: "Search music" });
     await input.fill(online ? "Blinding Lights The Weeknd" : "Blinding Lights");
+    if (online) await page.getByRole("button", { name: "Apple previews", exact: true }).click();
     if (online) {
-      const row = page.locator(".search-result-list .song-row").filter({ hasText: "Blinding Lights" }).filter({ hasText: "The Weeknd" }).filter({ hasText: "Apple" }).first();
+      const row = page.locator(".noct-search-track-list .song-row").filter({ hasText: "Blinding Lights" }).filter({ hasText: "The Weeknd" }).filter({ hasText: "Apple" }).first();
       await row.waitFor({ timeout: 45000 });
       await page.screenshot({ path: new URL("music-search-desktop.png", reportDirectory).pathname, fullPage: true });
       await row.locator(".song-main").click();
       await waitForPlayback("/api/music/stream/apple/");
       const state = await audioState();
       if (state.duration > 31 || state.duration < 20) throw new Error(`Apple preview duration was ${state.duration}`);
-      await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
-      return { results: await page.locator(".search-result-list .song-row").count(), audio: state };
+      await page.locator(".noct-player-dock").getByRole("button", { name: "Pause", exact: true }).click();
+      return { results: await page.locator(".noct-search-track-list .song-row").count(), audio: state };
     }
     await page.locator(".empty-music").waitFor({ timeout: 25000 });
     return { emptyState: await page.locator(".empty-music h3").textContent(), warnings: await page.locator(".music-notice").count() };
@@ -199,34 +221,37 @@ try {
 
   await check("seeking, likes, playlists, import, and imported playback", async () => {
     if (online) {
-      await page.locator(".mini-open").click();
+      await page.locator(".noct-dock-open").click();
       await page.locator(".full-player").waitFor();
       await setRange(page.getByRole("slider", { name: "Song position" }), 10);
       await page.waitForFunction(() => Math.abs((document.querySelector("audio[data-active='true']")?.currentTime ?? 0) - 10) < 0.6);
       await page.getByRole("button", { name: "Close player" }).click();
     }
-    await page.locator(".now-panel-like button").click();
-    await page.locator(".now-panel-like button").filter({ hasText: "Liked" }).waitFor();
-    await page.locator(".studio-sidebar a[href='/library']").click();
-    await page.locator(".library-shelf .song-row").first().waitFor();
-    await page.getByRole("tab", { name: "Playlists", exact: true }).click();
+    const likeButton = page.getByRole("button", { name: "Like current song", exact: true });
+    if (await likeButton.count()) await likeButton.click();
+    await page.getByRole("button", { name: "Unlike current song", exact: true }).waitFor();
+    await page.goto(`${base}/library`, { waitUntil: "domcontentloaded" });
+    await page.locator(".noct-library-header").waitFor();
+    await page.getByRole("button", { name: /^Playlists/ }).click();
     await page.getByRole("textbox", { name: "Playlist name" }).fill("External smoke");
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    const playlist = page.locator(".playlist-cards article").filter({ hasText: "External smoke" });
+    const playlist = page.locator(".noct-playlist-library-grid article").filter({ hasText: "External smoke" });
     await playlist.waitFor();
     await playlist.getByRole("button", { name: "Delete External smoke" }).click();
     await playlist.waitFor({ state: "detached" });
-    await page.getByRole("tab", { name: "Imports", exact: true }).click();
+    await page.getByRole("button", { name: /^Songs/ }).click();
+    await page.getByRole("button", { name: "Imports", exact: true }).click();
     await page.locator("input[type='file']").setInputFiles({ name: "ambient-1.mp3", mimeType: "audio/mpeg", buffer: fixture });
-    const imported = page.locator(".library-shelf .song-row").filter({ hasText: "ambient 1" }).first();
+    const imported = page.locator(".noct-library-track-list .song-row").filter({ hasText: "ambient 1" }).first();
     await imported.waitFor({ timeout: 45000 });
     await imported.locator(".song-main").click();
     await waitForPlayback("blob:");
     const importedAudio = await audioState();
-    await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
+    await page.locator(".noct-player-dock").getByRole("button", { name: "Pause", exact: true }).click();
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("tab", { name: "Imports", exact: true }).click();
-    const restoredImport = page.locator(".library-shelf .song-row").filter({ hasText: "ambient 1" }).first();
+    await page.getByRole("button", { name: /^Songs/ }).click();
+    await page.getByRole("button", { name: "Imports", exact: true }).click();
+    const restoredImport = page.locator(".noct-library-track-list .song-row").filter({ hasText: "ambient 1" }).first();
     await restoredImport.waitFor({ timeout: 15000 });
     const restoredPosition = (await audioState()).time;
     await restoredImport.locator(".song-main").click();
@@ -234,23 +259,23 @@ try {
       const audio = document.querySelector("audio[data-active='true']");
       return audio && !audio.paused && audio.readyState >= 3 && audio.currentSrc.startsWith("blob:") && audio.currentTime > previousTime + 0.25;
     }, restoredPosition, { timeout: 45000 });
-    await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
+    await page.locator(".noct-player-dock").getByRole("button", { name: "Pause", exact: true }).click();
     return { likedVisible: true, playlistCreatedAndDeleted: true, importedAudio, restoredAfterReload: true };
   });
 
   await check("mobile Home, Search, and player fit without horizontal overflow", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.locator(".featured-music").waitFor({ timeout: 45000 });
+    await page.locator(".noct-hero").waitFor({ timeout: 45000 });
     const width = await page.evaluate(() => ({ viewport: window.innerWidth, content: document.documentElement.scrollWidth }));
     if (width.content > width.viewport + 1) throw new Error(`Horizontal overflow ${JSON.stringify(width)}`);
     await page.screenshot({ path: new URL("music-home-mobile.png", reportDirectory).pathname, fullPage: true });
-    await page.locator(".studio-mobile-nav a[href='/search']").click();
+    await page.locator(".noct-mobile-nav a[href='/search']").click();
     await page.getByRole("textbox", { name: "Search music" }).fill(online ? "Arijit Singh" : "Offline");
-    if (online) await page.locator(".search-result-list .song-row").first().waitFor({ timeout: 45000 });
+    if (online) await page.locator(".noct-search-track-list .song-row").first().waitFor({ timeout: 45000 });
     else await page.locator(".empty-music").waitFor({ timeout: 25000 });
     await page.screenshot({ path: new URL("music-search-mobile.png", reportDirectory).pathname, fullPage: true });
-    await page.locator(".mini-open").click();
+    await page.locator(".noct-dock-open").click();
     await page.locator(".full-player").waitFor();
     await page.getByRole("button", { name: "Close player" }).click();
     return width;

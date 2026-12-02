@@ -28,7 +28,7 @@ export function LibraryPage() {
   const albums = useMemo(() => {
     const map = new Map<string, LibraryAlbum>();
     allSongs.forEach((song) => {
-      const supported = song.collectionId.startsWith("apple-collection-") || song.collectionId === "mochy-offline" || song.mediaKind === "local";
+      const supported = song.collectionId.startsWith("apple-collection-") || song.collectionId.startsWith("youtube-collection-") || song.collectionId === "mochy-offline" || song.mediaKind === "local";
       if (!supported) return;
       const id = song.mediaKind === "local" ? "local-imports" : song.collectionId;
       const current = map.get(id) ?? { id, title: song.mediaKind === "local" ? "On this device" : song.album, artist: song.mediaKind === "local" ? "Your imports" : song.artist, year: song.releaseDate?.slice(0, 4) ?? (song.mediaKind === "demo" ? "2026" : ""), artworkUrl: song.artworkUrl, cover: song.cover, accent: song.accent, songs: [] };

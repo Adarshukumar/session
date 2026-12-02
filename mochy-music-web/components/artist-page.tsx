@@ -24,7 +24,7 @@ export function ArtistPage({ id }: { id: string }) {
   const topSongs = [...playable].sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0));
   const albums = useMemo(() => {
     const map = new Map<string, Song>();
-    artistSongs.forEach((song) => { if (song.collectionId.startsWith("apple-collection-") && !map.has(song.collectionId)) map.set(song.collectionId, song); });
+    artistSongs.forEach((song) => { if ((song.collectionId.startsWith("apple-collection-") || song.collectionId.startsWith("youtube-collection-")) && !map.has(song.collectionId)) map.set(song.collectionId, song); });
     return [...map.values()];
   }, [artistSongs]);
   const play = () => { if (playable[0]) playTrack(playable[0], playable); };

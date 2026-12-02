@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   env: { MOCHY_BUILD_REVISION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
-  serverExternalPackages: ["@ffprobe-installer/ffprobe", "youtubei.js", "jsdom", "bgutils-js"],
+  serverExternalPackages: ["@ffprobe-installer/ffprobe", "youtubei.js"],
   // Arena previews are proxied through per-sandbox e2b.app hosts.
   allowedDevOrigins: ["127.0.0.1", "**.e2b.app"],
   async headers() {

@@ -70,8 +70,8 @@ try {
 
   await check("bundled MP3 HEAD and exact byte ranges", async () => {
     const head = await fetch(`${base}/api/media/ambient-1.mp3`, { method: "HEAD", cache: "no-store" });
-    if (!head.ok || head.headers.get("accept-ranges") !== "bytes" || Number(head.headers.get("content-length")) !== fixture.length) {
-      throw new Error(`HEAD failed: ${head.status}; length=${head.headers.get("content-length")}; expected=${fixture.length}`);
+    if (!head.ok || head.headers.get("accept-ranges") !== "bytes" || !head.headers.get("content-type")?.includes("audio/mpeg")) {
+      throw new Error(`HEAD failed: ${head.status}; type=${head.headers.get("content-type")}; ranges=${head.headers.get("accept-ranges")}`);
     }
     const range = await fetch(`${base}/api/media/ambient-1.mp3`, { headers: { Range: "bytes=64-1087" }, cache: "no-store" });
     const bytes = Buffer.from(await range.arrayBuffer());

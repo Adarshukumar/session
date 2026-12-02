@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { YTNodes } from "youtubei.js";
-import { youtubeSong } from "../lib/server/youtube.ts";
+import { youtubeSong, youtubeVideoFormat } from "../lib/server/youtube.ts";
 import { getVideoUrl } from "../lib/data.ts";
 
 const song = new YTNodes.MusicResponsiveListItem({
@@ -46,3 +46,17 @@ console.log("PASS official-video detection and quality-specific same-origin rout
 const nonMusic = new YTNodes.MusicResponsiveListItem({ flexColumns: [{ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: "Unrelated upload" }] } } }] });
 assert.equal(youtubeSong(nonMusic), null);
 console.log("PASS unrelated/non-music parser items are not substituted");
+
+const formatRequests = [];
+const formats = {
+  async getStreamingData(id, options) {
+    formatRequests.push({ id, options });
+    if (options.quality === "720p") throw new Error("No matching formats found");
+    return { url: "https://rr1.googlevideo.com/fixture" };
+  },
+};
+await youtubeVideoFormat(formats, "dQw4w9WgXcQ", 720);
+assert.deepEqual(formatRequests.map((request) => request.options.quality), ["720p", "360p"]);
+assert.ok(formatRequests.every((request) => request.options.type === "video+audio" && request.options.format === "mp4"));
+await assert.rejects(() => youtubeVideoFormat({ getStreamingData: async () => { throw new Error("LOGIN_REQUIRED"); } }, "dQw4w9WgXcQ", 720), /LOGIN_REQUIRED/);
+console.log("PASS YouTube quality labels, combined audio/video selection, 360p fallback, and non-format error propagation");

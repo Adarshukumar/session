@@ -127,6 +127,16 @@ export async function youtubeAlbum(browseId: string) {
   };
 }
 
+export async function youtubeVideoFormat(youtube: Innertube, id: string, quality: number) {
+  const normalizedQuality = quality === 360 ? 360 : 720;
+  try {
+    return await youtube.getStreamingData(id, { type: "video+audio", format: "mp4", quality: `${normalizedQuality}p`, client: "WEB" });
+  } catch (error) {
+    if (normalizedQuality !== 720 || !(error instanceof Error && /No matching formats/i.test(error.message))) throw error;
+    return youtube.getStreamingData(id, { type: "video+audio", format: "mp4", quality: "360p", client: "WEB" });
+  }
+}
+
 export async function youtubeStream(id: string, kind: StreamKind = "audio", quality = 720) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID");
   const normalizedQuality = quality === 360 ? 360 : 720;
@@ -134,9 +144,9 @@ export async function youtubeStream(id: string, kind: StreamKind = "audio", qual
   const cached = streamCache.get(key);
   if (cached && cached.expires > Date.now() + 60_000) return new URL(cached.url);
   const youtube = await youtubeClient();
-  const format = await youtube.getStreamingData(id, kind === "audio"
-    ? { type: "audio", format: "mp4", quality: "best", client: "WEB" }
-    : { type: "video+audio", format: "mp4", quality: String(normalizedQuality), client: "WEB" });
+  const format = kind === "audio"
+    ? await youtube.getStreamingData(id, { type: "audio", format: "mp4", quality: "best", client: "WEB" })
+    : await youtubeVideoFormat(youtube, id, normalizedQuality);
   if (!format.url || !/^https:\/\/[^/]*googlevideo\.com\//.test(format.url)) throw new Error("YouTube did not supply a playable media URL");
   streamCache.set(key, { url: format.url, expires: Date.now() + 4 * 60 * 60 * 1000 });
   if (streamCache.size > 100) {

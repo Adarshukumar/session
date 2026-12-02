@@ -20,7 +20,7 @@ Against an optimized `next start` server on port 3003:
 - **19/19 API checks passed** (`docs/reports/api-tests.json`).
 - **19/19 integrated Chromium checks passed**, including the new YouTube official-video result/audio/video synchronization check.
 - **3/3 playback-transition checks passed** (`docs/reports/playback-transition-tests.json`).
-- **3/3 YouTube provider-parser assertions passed** (`npm run test:provider`).
+- **4/4 YouTube provider/format-selection assertions passed** (`npm run test:provider`), including `720p` labels and combined-stream fallback to 360p.
 - Lyric parser, ESLint, TypeScript, and `next build` passed.
 - Desktop/mobile screenshots were reviewed after the Adu rename and provider UI changes.
 

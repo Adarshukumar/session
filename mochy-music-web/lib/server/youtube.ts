@@ -424,7 +424,7 @@ export async function youtubeStream(id: string, kind: StreamKind = "audio", qual
     } catch (onesieError) {
       const primary = primaryError instanceof Error ? primaryError.message : "player unavailable";
       const onesie = onesieError instanceof Error ? onesieError.message.slice(0, 160) : "Onesie unavailable";
-      throw new Error(`${primary}; ONESIE: ${onesie}`);
+      throw new Error(`YouTube media unavailable (ONESIE: ${onesie}; standard players: ${primary})`);
     }
   }
   if (!format.url || !/^https:\/\/[^/]*googlevideo\.com\//.test(format.url)) throw new Error("YouTube did not supply a playable media URL");

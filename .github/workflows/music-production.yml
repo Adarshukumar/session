@@ -1,4 +1,4 @@
-name: Verify Vercel deployment
+name: Verify Mochy production
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
         default: https://mochy-music.vercel.app
 
 concurrency:
-  group: vercel-smoke-arena-81cf6b82-session
+  group: mochy-production-verification
   cancel-in-progress: true
 
 permissions:

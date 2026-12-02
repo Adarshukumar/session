@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { getVideoUrl, songs, type CatalogResponse, type CatalogSection, type Song } from "@/lib/data";
 import { defaultPreferences, preferencesSchema, type HistoryEntry, type LibraryState, type Playlist, type Preferences } from "@/lib/contracts";
 import { AudioEngine } from "@/lib/client/audio-engine";
+import { createLocalImport, listImportedMedia, removeImportedMedia, saveImportedMedia } from "@/lib/client/media-vault";
 
 export type PlayerStyle = Preferences["playerStyle"];
 export type PlayerPage = "cover" | "lyrics" | "queue";
@@ -151,6 +152,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
   const catalogRef = useRef<Song[]>([]);
+  const vaultSongsRef = useRef<Song[]>([]);
   const pendingPlayRef = useRef(false);
   const pendingSeekRef = useRef(0);
   const recordedTrackRef = useRef("");
@@ -232,7 +234,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [schedulePreferenceSave]);
 
   const applyLibraryState = useCallback((state: LibraryState) => {
-    setImportedSongs(state.importedSongs);
+    const mergedImports = new Map<string, Song>(state.importedSongs.map((song) => [song.id, song]));
+    vaultSongsRef.current.forEach((song) => mergedImports.set(song.id, song));
+    setImportedSongs([...mergedImports.values()]);
     setLiked(new Set(state.favorites));
     setHistory(state.history);
     setPlaylists(state.playlists);
@@ -280,14 +284,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     }, 0);
     const preferenceRevision = preferenceRevisionRef.current;
-    requestJson<LibraryState>("/api/state").then((state) => {
+    requestJson<LibraryState>("/api/state").then(async (state) => {
+      vaultSongsRef.current = await listImportedMedia();
       if (cancelled) return;
       applyLibraryState(state);
       if (preferenceRevisionRef.current === preferenceRevision) {
         setPreferences(state.preferences);
         preferencesRef.current = state.preferences;
       }
-      const available = new Set([...songs.map((song) => song.id), ...state.importedSongs.map((song) => song.id), ...catalogRef.current.map((song) => song.id)]);
+      const available = new Set([...songs.map((song) => song.id), ...state.importedSongs.map((song) => song.id), ...vaultSongsRef.current.map((song) => song.id), ...catalogRef.current.map((song) => song.id)]);
       const restoredQueue = state.playback.queue.filter((id) => available.has(id));
       if (restoredQueue.length) setQueue(restoredQueue);
       if (state.playback.currentSongId && available.has(state.playback.currentSongId)) setCurrentId(state.playback.currentSongId);
@@ -680,15 +685,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [applyLibraryState]);
 
   const importMedia = useCallback(async (file: File) => {
+    const localSong = await saveImportedMedia(await createLocalImport(file), file);
+    vaultSongsRef.current = [...vaultSongsRef.current.filter((song) => song.id !== localSong.id), localSong];
+    setImportedSongs((current) => [...current.filter((song) => song.id !== localSong.id), localSong]);
+    toast(`Saved “${file.name}” on this device`);
     const form = new FormData();
     form.append("file", file);
-    const state = await requestJson<LibraryState>("/api/import", { method: "POST", body: form });
-    applyLibraryState(state);
-    toast(`Imported “${file.name}”`);
+    form.append("id", localSong.id);
+    try {
+      const state = await requestJson<LibraryState>("/api/import", { method: "POST", body: form });
+      const serverSong = state.importedSongs.find((song) => song.id === localSong.id);
+      if (serverSong) {
+        const hydrated = await saveImportedMedia(serverSong, file);
+        vaultSongsRef.current = [...vaultSongsRef.current.filter((song) => song.id !== hydrated.id), hydrated];
+      }
+      applyLibraryState(state);
+    } catch { toast("Device import is ready; the temporary server backup was unavailable"); }
   }, [applyLibraryState, toast]);
 
   const removeImportedSong = useCallback(async (id: string) => {
-    const state = await requestJson<LibraryState>(`/api/import/${encodeURIComponent(id)}`, { method: "DELETE" });
+    vaultSongsRef.current = vaultSongsRef.current.filter((song) => song.id !== id);
+    await removeImportedMedia(id);
+    let state: LibraryState;
+    try { state = await requestJson<LibraryState>(`/api/import/${encodeURIComponent(id)}`, { method: "DELETE" }); }
+    catch (error) {
+      if (!(error instanceof Error) || !/404|Imported track not found/i.test(error.message)) throw error;
+      state = await requestJson<LibraryState>("/api/state");
+    }
     applyLibraryState(state);
     setQueue((old) => old.filter((songId) => songId !== id));
     if (currentIdRef.current === id) selectTrack("royalty", false);

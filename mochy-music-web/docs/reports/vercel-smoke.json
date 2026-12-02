@@ -1,14 +1,20 @@
 {
-  "date": "2026-12-02T13:44:00.663Z",
+  "date": "2026-12-02T13:59:08.335Z",
   "base": "http://127.0.0.1:3000",
   "mode": "offline-fallback",
-  "passed": 8,
-  "failed": 1,
+  "passed": 9,
+  "failed": 0,
   "results": [
     {
       "name": "public redesigned UI and source capabilities",
-      "status": "failed",
-      "error": "Music source contract is missing"
+      "status": "passed",
+      "detail": {
+        "status": 200,
+        "sources": [
+          "audius",
+          "apple"
+        ]
+      }
     },
     {
       "name": "provider outage returns honest offline catalog",
@@ -80,12 +86,13 @@
         "likedVisible": true,
         "playlistCreatedAndDeleted": true,
         "importedAudio": {
-          "src": "http://127.0.0.1:3000/api/uploads/f0501b15-15a0-478f-ae26-d2285381d27c",
+          "src": "blob:http://127.0.0.1:3000/d607e6dd-b82b-4bc3-b39f-acfec6d50e08",
           "paused": false,
           "time": 0.417959,
           "duration": 48.13,
           "ready": 4
-        }
+        },
+        "restoredAfterReload": true
       }
     },
     {

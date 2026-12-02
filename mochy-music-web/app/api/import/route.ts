@@ -31,7 +31,8 @@ export async function POST(request: Request) {
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) return jsonError(400, "Choose a media file to import.", "FILE_REQUIRED");
     if (file.size > maximumBytes) throw new Error("IMPORT_TOO_LARGE");
-    const id = randomUUID();
+    const requestedId = cleanText(form.get("id"), "", 80);
+    const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedId) ? requestedId : randomUUID();
     await mkdir(uploadsDirectory, { recursive: true, mode: 0o700 });
     temporaryPath = path.join(uploadsDirectory, `.${id}.upload`);
     await writeFile(temporaryPath, Buffer.from(await file.arrayBuffer()), { mode: 0o600, flag: "wx" });

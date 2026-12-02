@@ -16,6 +16,7 @@ type AudiusTrack = {
   is_unlisted?: boolean;
   is_delete?: boolean;
   artwork?: { "480x480"?: string; "1000x1000"?: string };
+  stream?: { url?: string; mirrors?: string[] };
   user?: { id?: string; name?: string };
 };
 
@@ -104,6 +105,41 @@ async function providerJson<T>(url: string, revalidate: number): Promise<T> {
   });
   if (!response.ok) throw new Error(`Provider returned ${response.status}`);
   return await response.json() as T;
+}
+
+function trustedAudiusHost(url: URL) {
+  const host = url.hostname.toLowerCase();
+  return url.protocol === "https:" && ["audius.co", "audiusindex.org", "open-audio-validator.com", "theblueprint.xyz", "figment.io", "staked.cloud", "monophonic.digital", "rickyrombo.com", "altego.net", "audius-nodes.com"].some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+export async function audiusStreamSources(trackId: string): Promise<URL[]> {
+  const [resolved, detail] = await Promise.allSettled([
+    providerJson<{ data?: string }>(`${AUDIUS}/tracks/${encodeURIComponent(trackId)}/stream?app_name=${APP_NAME}&no_redirect=true`, 0),
+    providerJson<{ data?: AudiusTrack }>(`${AUDIUS}/tracks/${encodeURIComponent(trackId)}?app_name=${APP_NAME}`, 0),
+  ]);
+  const candidates: URL[] = [];
+  const add = (value?: string) => {
+    if (!value) return;
+    try {
+      const url = new URL(value.replace("http://", "https://"));
+      if (trustedAudiusHost(url) && !candidates.some((item) => item.href === url.href)) candidates.push(url);
+    } catch { /* Ignore malformed provider mirrors. */ }
+  };
+  if (resolved.status === "fulfilled") add(resolved.value.data);
+  if (detail.status === "fulfilled") {
+    const signed = detail.value.data?.stream?.url;
+    add(signed);
+    if (signed) {
+      try {
+        const url = new URL(signed);
+        detail.value.data?.stream?.mirrors?.forEach((mirror) => {
+          try { const host = new URL(mirror); add(`${host.origin}${url.pathname}${url.search}`); } catch { /* Ignore invalid mirror. */ }
+        });
+      } catch { /* The signed URL was already validated above. */ }
+    }
+  }
+  if (!candidates.length) throw new Error("Audius did not provide a playable stream");
+  return candidates.slice(0, 4);
 }
 
 async function audiusTracks(path: string, revalidate = 300) {

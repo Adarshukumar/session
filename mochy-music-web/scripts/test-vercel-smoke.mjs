@@ -40,10 +40,16 @@ async function audioState() {
   return page.locator("audio[data-active='true']").evaluate((audio) => ({ src: audio.currentSrc, paused: audio.paused, time: audio.currentTime, duration: audio.duration, ready: audio.readyState }));
 }
 async function waitForPlayback(provider) {
-  await page.waitForFunction((expected) => {
-    const audio = document.querySelector("audio[data-active='true']");
-    return audio && !audio.paused && audio.currentTime > 0.4 && audio.readyState >= 3 && (!expected || audio.currentSrc.includes(expected));
-  }, provider, { timeout: 45000 });
+  try {
+    await page.waitForFunction((expected) => {
+      const audio = document.querySelector("audio[data-active='true']");
+      return audio && !audio.paused && audio.currentTime > 0.4 && audio.readyState >= 3 && (!expected || audio.currentSrc.includes(expected));
+    }, provider, { timeout: 45000 });
+  } catch (error) {
+    const audio = await audioState();
+    const mediaError = await page.locator(".player-bar-error, .full-player-media-error").allTextContents();
+    throw new Error(`${error.message}; audio=${JSON.stringify(audio)}; mediaError=${JSON.stringify(mediaError)}`);
+  }
 }
 async function setRange(locator, value) {
   await locator.evaluate((input, next) => {
@@ -197,10 +203,17 @@ try {
     const imported = page.locator(".library-shelf .song-row").filter({ hasText: "ambient 1" }).first();
     await imported.waitFor({ timeout: 45000 });
     await imported.locator(".song-main").click();
-    await waitForPlayback("/api/uploads/");
+    await waitForPlayback("blob:");
     const importedAudio = await audioState();
     await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
-    return { likedVisible: true, playlistCreatedAndDeleted: true, importedAudio };
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "Imports", exact: true }).click();
+    const restoredImport = page.locator(".library-shelf .song-row").filter({ hasText: "ambient 1" }).first();
+    await restoredImport.waitFor({ timeout: 15000 });
+    await restoredImport.locator(".song-main").click();
+    await waitForPlayback("blob:");
+    await page.locator(".mini-player").getByRole("button", { name: "Pause", exact: true }).click();
+    return { likedVisible: true, playlistCreatedAndDeleted: true, importedAudio, restoredAfterReload: true };
   });
 
   await check("mobile Home, Search, and player fit without horizontal overflow", async () => {

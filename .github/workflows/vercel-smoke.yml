@@ -50,6 +50,7 @@ jobs:
             const report = JSON.parse(reportText);
             const lines = report.results.map((item) => `${item.status === "passed" ? "PASS" : "FAIL"}: ${item.name}${item.error ? ` — ${item.error}` : ""}`);
             for (const error of report.cleanupErrors) lines.push(`CLEANUP FAIL: ${error}`);
+            for (const warning of report.cleanupWarnings ?? []) lines.push(`CLEANUP WARNING: ${warning}`);
             const payload = {
               name: "Vercel external smoke details",
               head_sha: process.env.GITHUB_SHA,

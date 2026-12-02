@@ -8,6 +8,7 @@ const reportDirectory = new URL("../docs/reports/", import.meta.url);
 const fixture = await readFile(new URL("../public/media/ambient-1.mp3", import.meta.url));
 const results = [];
 const cleanupErrors = [];
+const cleanupWarnings = [];
 let snapshot;
 let importedId = "";
 let browser;
@@ -47,6 +48,23 @@ async function restoreState() {
   const originalIds = new Set(snapshot.history.map((entry) => entry.id));
   for (const entry of body.history) {
     if (!originalIds.has(entry.id)) await api(`/api/history?id=${entry.id}`, { method: "DELETE" });
+  }
+}
+
+async function removeSmokeImports() {
+  for (let round = 0; round < 5; round += 1) {
+    const { body } = await api("/api/state");
+    const tracks = body.importedSongs.filter((song) => song.title === "Vercel external smoke" && song.artist === "Automated verification");
+    if (!tracks.length) {
+      if (round >= 2) return;
+    } else {
+      for (const song of tracks) {
+        const response = await fetch(`${base}/api/import/${song.id}`, { method: "DELETE", cache: "no-store" });
+        if (response.status === 404) cleanupWarnings.push(`Import ${song.id} was already absent during cleanup (ephemeral serverless storage).`);
+        else if (!response.ok) throw new Error(`DELETE smoke import ${song.id}: ${response.status} ${(await response.text()).slice(0, 300)}`);
+      }
+    }
+    await sleep(150);
   }
 }
 
@@ -185,10 +203,7 @@ try {
 } finally {
   if (browser) await browser.close().catch((error) => cleanupErrors.push(`browser: ${error.message}`));
   try { await restoreState(); } catch (error) { cleanupErrors.push(`state/history: ${error.message}`); }
-  if (importedId) {
-    try { await api(`/api/import/${importedId}`, { method: "DELETE" }); }
-    catch (error) { cleanupErrors.push(`import: ${error.message}`); }
-  }
+  try { await removeSmokeImports(); } catch (error) { cleanupErrors.push(`imports: ${error.message}`); }
 }
 
 await mkdir(reportDirectory, { recursive: true });
@@ -199,6 +214,7 @@ const report = {
   failed: results.filter((item) => item.status === "failed").length + cleanupErrors.length,
   results,
   cleanupErrors,
+  cleanupWarnings: [...new Set(cleanupWarnings)],
 };
 await writeFile(new URL("vercel-smoke.json", reportDirectory), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));

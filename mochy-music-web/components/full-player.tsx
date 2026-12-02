@@ -36,7 +36,7 @@ function Transport({ compact = false }: { compact?: boolean }) {
 function SongMeta() {
   const { currentSong, liked, toggleLike, openSongMenu, preferences } = usePlayer();
   return <div className="full-song-meta">
-    <div><span className={`source-badge source-badge--${currentSong.playbackType ?? "full"}`}>{currentSong.sourceLabel ?? (currentSong.mediaKind === "local" ? "YOUR LOCAL IMPORT" : "ORIGINAL NOCTURNE SOUNDSCAPE")}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
+    <div><span className={`source-badge source-badge--${currentSong.playbackType ?? "full"}`}>{currentSong.sourceLabel ?? (currentSong.mediaKind === "local" ? "YOUR LOCAL IMPORT" : "ORIGINAL ADU SOUNDSCAPE")}</span><h2 className={preferences.marquee && currentSong.title.length > 24 ? "is-marquee" : ""}>{currentSong.title}</h2><p>{currentSong.artist}</p></div>
     <div className="full-song-actions"><IconButton label={liked.has(currentSong.id) ? "Unlike song" : "Like song"} className={liked.has(currentSong.id) ? "is-liked" : ""} onClick={() => toggleLike()}><Heart size={22} fill={liked.has(currentSong.id) ? "currentColor" : "none"} /></IconButton><IconButton label="Song options" onClick={() => openSongMenu(currentSong.id)}><MoreHorizontal size={22} /></IconButton></div>
   </div>;
 }
@@ -109,7 +109,7 @@ function QueueRow({ id, current = false, index }: { id: string; current?: boolea
 }
 
 const playerStyles: { id: PlayerStyle; name: string; detail: string }[] = [
-  { id: "flagship", name: "Flagship", detail: "The Nocturne flagship layout" },
+  { id: "flagship", name: "Flagship", detail: "The Adu flagship layout" },
   { id: "turntable", name: "Turntable", detail: "Analog soul, digital control" },
   { id: "poster", name: "Poster", detail: "Big art and bigger words" },
   { id: "timeline", name: "Timeline", detail: "Time becomes the interface" },
@@ -185,7 +185,7 @@ function BedsidePlayer({ tiles = false }: { tiles?: boolean }) {
     return () => window.clearInterval(timer);
   }, []);
   return <div className={`bedside-player ${tiles ? "bedside-player--tiles" : ""}`}>
-    <div className="bedside-clock"><span>NOCTURNE · NIGHT MODE</span><strong>{time}</strong><p>{date}</p></div>
+    <div className="bedside-clock"><span>ADU · NIGHT MODE</span><strong>{time}</strong><p>{date}</p></div>
     {tiles && <div className="bedside-info-tile"><span>LOCAL AMBIENCE</span><strong>{currentSong.mediaKind === "local" ? "MY MEDIA" : "OFFLINE"}</strong><p>Clock and playback · no weather service connected</p></div>}
     <div className="bedside-music"><Artwork variant={currentSong.cover} title="" rounded /><SongMeta /><Transport compact /><SeekControl /></div>
   </div>;
@@ -233,7 +233,7 @@ function VideoPlayer() {
       else toast("Fullscreen is not available in this browser");
     } catch { toast("The browser declined the fullscreen request"); }
   };
-  if (!currentSong.videoUrl) return <div className="noct-player-empty noct-video-empty"><Video size={40} /><h3>No video was supplied for this source</h3><p>{currentSong.sourceLabel ?? "This catalog"} provides audio only in Nocturne. Import a video from Library, or choose an original Nocturne visual—never an unrelated clip.</p>{currentSong.externalUrl && <a className="noct-button" href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official source</a>}</div>;
+  if (!currentSong.videoUrl) return <div className="noct-player-empty noct-video-empty"><Video size={40} /><h3>No video was supplied for this source</h3><p>{currentSong.sourceLabel ?? "This catalog"} provides audio only in Adu. Import a video from Library, or choose an original Adu visual—never an unrelated clip.</p>{currentSong.externalUrl && <a className="noct-button" href={currentSong.externalUrl} target="_blank" rel="noreferrer">Open the official source</a>}</div>;
   return <div className={`video-player ${controlsVisible ? "controls-visible" : "controls-hidden"}`} ref={containerRef} onPointerMove={revealControls} onPointerDown={revealControls} onFocusCapture={revealControls}>
     <div className="video-canvas" onDoubleClick={(event) => {
       const bounds = event.currentTarget.getBoundingClientRect();
@@ -243,7 +243,7 @@ function VideoPlayer() {
       <video ref={setVideoRef} className={`video-surface video-fit--${videoFit}`} muted playsInline preload="auto" aria-label={`${currentSong.title} synchronized visual`} onClick={togglePlay} />
       {!isPlaying && <button className="video-center-play" onClick={togglePlay} aria-label="Play video"><Play size={38} fill="currentColor" /></button>}
       {videoBuffering && <span className="video-buffering"><LoaderCircle size={20} className="spin" /> Buffering visual</span>}
-      <span className="video-demo-label">{currentSong.mediaKind === "demo" ? "ORIGINAL LOCAL VISUAL · AUDIO SYNC" : "IMPORTED VIDEO · AUDIO SYNC"}</span>
+      <span className="video-demo-label">{currentSong.mediaKind === "demo" ? "ORIGINAL LOCAL VISUAL · AUDIO SYNC" : currentSong.mediaKind === "youtube" ? "YOUTUBE MUSIC · OFFICIAL VIDEO" : "IMPORTED VIDEO · AUDIO SYNC"}</span>
       {videoError && <span className="video-error" role="alert">{videoError}</span>}
       <div className="video-utility-controls">
         <select aria-label="Video quality" value={videoQuality} onChange={(event) => setVideoQuality(event.target.value as typeof videoQuality)}><option value="auto">Auto · {typeof window !== "undefined" && window.innerWidth < 700 ? "360p" : "720p"}</option><option value="360">360p</option><option value="720">720p</option></select>

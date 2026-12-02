@@ -7,7 +7,7 @@ import { usePlayer } from "./player-provider";
 import { formatTime, type Song } from "@/lib/data";
 
 export function SourceBadge({ song }: { song: Song }) {
-  return <span className={`music-source music-source--${song.playbackType ?? "full"}`}>{song.playbackType === "unavailable" ? "UNAVAILABLE" : song.playbackType === "preview" ? "30s PREVIEW" : song.mediaKind === "local" ? "YOUR FILE" : song.mediaKind === "demo" ? "NOCTURNE ORIGINAL" : "FULL TRACK"}</span>;
+  return <span className={`music-source music-source--${song.playbackType ?? "full"}`}>{song.playbackType === "unavailable" ? "UNAVAILABLE" : song.playbackType === "preview" ? "30s PREVIEW" : song.mediaKind === "local" ? "YOUR FILE" : song.mediaKind === "demo" ? "ADU ORIGINAL" : song.mediaKind === "youtube" && song.videoUrl ? "OFFICIAL VIDEO" : "FULL TRACK"}</span>;
 }
 
 export function TrackCard({ song, queue, rank }: { song: Song; queue: Song[]; rank?: number }) {

@@ -1,9 +1,9 @@
 {
-  "passed": 18,
+  "passed": 19,
   "failed": 0,
   "results": [
     {
-      "name": "startup mounts two real audio decks and Nocturne identity",
+      "name": "startup mounts two real audio decks and Adu identity",
       "status": "passed"
     },
     {
@@ -52,6 +52,10 @@
     },
     {
       "name": "grouped search, dynamic album, unavailable track and artist cache",
+      "status": "passed"
+    },
+    {
+      "name": "YouTube video results route real audio and synchronized visual media",
       "status": "passed"
     },
     {

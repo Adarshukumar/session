@@ -17,12 +17,12 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Nocturne — Music after dark", template: "%s · Nocturne" },
-  description: "Nocturne is a source-honest music player with real catalogs, full-track and preview labels, synchronized lyrics, video tools, and a local library.",
-  applicationName: "Nocturne",
+  title: { default: "Adu — Music after dark", template: "%s · Adu" },
+  description: "Adu is a source-honest music player with real catalogs, full-track and preview labels, synchronized lyrics, video tools, and a local library.",
+  applicationName: "Adu",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/nocturne-mark.svg", apple: "/nocturne-mark.svg" },
-  openGraph: { title: "Nocturne — Music after dark", description: "Discover, play, and keep music that means something.", type: "website" },
+  openGraph: { title: "Adu — Music after dark", description: "Discover, play, and keep music that means something.", type: "website" },
 };
 
 export const viewport: Viewport = {

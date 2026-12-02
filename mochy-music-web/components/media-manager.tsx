@@ -60,7 +60,7 @@ export function ImportDialog({ open, onClose, onImported }: { open: boolean; onC
     finally { setBusy(false); }
   };
   return <Sheet open={open} onClose={() => { if (!busy) onClose(); }} title="Import local media" className="import-dialog">
-    <div className="import-dialog-intro"><Upload size={28} /><div><h3>Add music you own</h3><p>The file is uploaded to this Nocturne web server and stored in its private local library. It is not sent to a third-party provider.</p></div></div>
+    <div className="import-dialog-intro"><Upload size={28} /><div><h3>Add music you own</h3><p>The file is uploaded to this Adu web server and stored in its private local library. It is not sent to a third-party provider.</p></div></div>
     <input ref={inputRef} className="visually-hidden" type="file" aria-label="Choose media file" accept="audio/*,video/*" onChange={(event) => void choose(event.target.files?.[0])} />
     <button className="file-drop-button" disabled={busy} onClick={() => inputRef.current?.click()}>
       {busy && !file ? <LoaderCircle className="spin" size={28} /> : file?.type.startsWith("video/") ? <FileVideo size={28} /> : <FileAudio size={28} />}

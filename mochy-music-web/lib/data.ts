@@ -29,7 +29,7 @@ export type Song = {
   plays?: string;
   audioUrl: string;
   videoUrl?: string;
-  mediaKind: "demo" | "local" | "audius" | "apple";
+  mediaKind: "demo" | "local" | "youtube" | "audius" | "apple";
   mimeType?: string;
   artworkUrl?: string;
   playbackType?: "full" | "preview" | "unavailable";
@@ -114,22 +114,23 @@ const offlineSeeds = [
 
 // Bundled tracks are original instrumental soundscapes, never substitutes for commercial recordings.
 export const songs: Song[] = offlineSeeds.map((song, index) => ({
-  ...song, artist: "Nocturne Sound Lab", artistId: "mochy-sound-lab", album: "Original offline soundscapes", collectionId: "mochy-offline",
+  ...song, artist: "Adu Sound Lab", artistId: "mochy-sound-lab", album: "Original offline soundscapes", collectionId: "mochy-offline",
   duration: 48, audioUrl: `/api/media/ambient-${index + 1}.mp3`, videoUrl: `/api/media/visual-${index + 1}-720.webm`,
-  mediaKind: "demo", playbackType: "full", sourceLabel: "Nocturne · Original offline soundscape",
+  mediaKind: "demo", playbackType: "full", sourceLabel: "Adu · Original offline soundscape",
 }));
 
 export function getVideoUrl(song: Song, quality: 360 | 720 = 720) {
   if (song.mediaKind === "local") return song.videoUrl;
+  if (song.mediaKind === "youtube") return song.videoUrl?.replace(/([?&]quality=)(?:360|720)/, `$1${quality}`);
   return song.videoUrl?.replace(/-(?:360|720)\.webm$/, `-${quality}.webm`);
 }
 
 export const collections: Collection[] = [
-  { id: "mochy-offline", title: "Original offline soundscapes", subtitle: "Nocturne Sound Lab", type: "Album", year: "2026", cover: "solaris", accent: "#d69c57", description: "Four original instrumental tracks bundled for offline playback and provider-outage fallback.", songIds: songs.map((song) => song.id) },
+  { id: "mochy-offline", title: "Original offline soundscapes", subtitle: "Adu Sound Lab", type: "Album", year: "2026", cover: "solaris", accent: "#d69c57", description: "Four original instrumental tracks bundled for offline playback and provider-outage fallback.", songIds: songs.map((song) => song.id) },
 ];
 
 export const artists: Artist[] = [
-  { id: "mochy-sound-lab", name: "Nocturne Sound Lab", cover: "solaris", listeners: "Original bundled audio", genre: "Instrumental · Electronic", bio: "Original instrumental soundscapes bundled with Nocturne for offline listening." },
+  { id: "mochy-sound-lab", name: "Adu Sound Lab", cover: "solaris", listeners: "Original bundled audio", genre: "Instrumental · Electronic", bio: "Original instrumental soundscapes bundled with Adu for offline listening." },
 ];
 
 export const moods = [

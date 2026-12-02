@@ -1,8 +1,9 @@
 import type { CatalogResponse, CatalogSection, CollectionDetail, MusicSearchResponse, Song } from "@/lib/data";
+import { searchYouTube, youtubeHome } from "@/lib/server/youtube";
 
 const AUDIUS = "https://api.audius.co/v1";
 const ITUNES = "https://itunes.apple.com";
-const APP_NAME = "Nocturne";
+const APP_NAME = "Adu";
 const accents = ["#8b5cf6", "#06b6d4", "#f97316", "#ec4899", "#22c55e", "#eab308"];
 
 type AudiusTrack = {
@@ -106,7 +107,7 @@ export function normalizeApple(track: AppleTrack): Song | null {
 
 async function providerJson<T>(url: string, revalidate: number): Promise<T> {
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "Nocturne/2.0" },
+    headers: { Accept: "application/json", "User-Agent": "Adu/2.0" },
     next: { revalidate },
     signal: AbortSignal.timeout(12_000),
   });
@@ -165,7 +166,7 @@ export function fallbackSection(): CatalogSection {
   const songs: Song[] = Array.from({ length: 4 }, (_, index) => ({
     id: `mochy-ambient-${index + 1}`,
     title: ["Solaris", "Nightcall", "Velvet Static", "Golden Hour"][index],
-    artist: "Nocturne Sound Lab",
+    artist: "Adu Sound Lab",
     artistId: "mochy-sound-lab",
     album: "Original offline soundscapes",
     collectionId: "mochy-offline",
@@ -176,9 +177,9 @@ export function fallbackSection(): CatalogSection {
     videoUrl: `/api/media/visual-${index + 1}-720.webm`,
     mediaKind: "demo",
     playbackType: "full",
-    sourceLabel: "Nocturne · Original offline soundscape",
+    sourceLabel: "Adu · Original offline soundscape",
   }));
-  return { id: "offline", title: "Offline soundscapes", subtitle: "Original Nocturne audio · Available without a provider", songs };
+  return { id: "offline", title: "Offline soundscapes", subtitle: "Original Adu audio · Available without a provider", songs };
 }
 
 export async function getHomeCatalog(): Promise<CatalogResponse> {
@@ -189,7 +190,10 @@ export async function getHomeCatalog(): Promise<CatalogResponse> {
     { id: "global", title: "Global after dark", subtitle: "The Weeknd and more · Apple 30-second previews", run: () => appleTracks("The Weeknd", 10) },
     { id: "punjabi", title: "Punjabi rotation", subtitle: "AP Dhillon and more · Apple 30-second previews", run: () => appleTracks("AP Dhillon", 10) },
   ];
-  const settled = await Promise.allSettled(requests.map((request) => request.run()));
+  const [settled, youtube] = await Promise.all([
+    Promise.allSettled(requests.map((request) => request.run())),
+    Promise.allSettled([youtubeHome()]).then((results) => results[0]),
+  ]);
   const sections: CatalogSection[] = [];
   const warnings: string[] = [];
   settled.forEach((result, index) => {
@@ -197,22 +201,32 @@ export async function getHomeCatalog(): Promise<CatalogResponse> {
     if (result.status === "fulfilled" && result.value.length) sections.push({ id: request.id, title: request.title, subtitle: request.subtitle, songs: result.value });
     else warnings.push(`${request.title} is temporarily unavailable${result.status === "rejected" ? ` (${result.reason instanceof Error ? result.reason.message : "provider error"})` : ""}.`);
   });
+  if (youtube.status === "fulfilled") {
+    sections.unshift(...youtube.value.sections.map((section) => ({ ...section, subtitle: section.description })));
+    warnings.push(...youtube.value.warnings);
+  } else warnings.push("YouTube Music is temporarily unavailable. Audius, Apple previews, and local playback remain available.");
   if (!sections.length) sections.push(fallbackSection());
   return { sections, warnings, generatedAt: new Date().toISOString() };
 }
 
-export async function searchMusic(query: string): Promise<MusicSearchResponse> {
+export type SearchScope = "all" | "youtube" | "videos" | "audius" | "apple";
+
+export async function searchMusic(query: string, scope: SearchScope = "all"): Promise<MusicSearchResponse> {
   const normalized = query.trim().slice(0, 120);
-  const [audius, apple] = await Promise.allSettled([
-    audiusTracks(`/tracks/search?query=${encodeURIComponent(normalized)}&limit=20`, 120),
-    appleTracks(normalized, 24, 120),
+  const [youtube, audius, apple] = await Promise.allSettled([
+    scope === "all" || scope === "youtube" || scope === "videos"
+      ? searchYouTube(normalized, scope === "videos" ? "video" : "song").then((result) => result.songs)
+      : Promise.resolve([]),
+    scope === "all" || scope === "audius" ? audiusTracks(`/tracks/search?query=${encodeURIComponent(normalized)}&limit=20`, 120) : Promise.resolve([]),
+    scope === "all" || scope === "apple" ? appleTracks(normalized, 24, 120) : Promise.resolve([]),
   ]);
   const warnings: string[] = [];
+  if (youtube.status === "rejected") warnings.push(`YouTube Music search unavailable: ${youtube.reason instanceof Error ? youtube.reason.message : "provider error"}`);
   if (audius.status === "rejected") warnings.push(`Audius search unavailable: ${audius.reason instanceof Error ? audius.reason.message : "provider error"}`);
   if (apple.status === "rejected") warnings.push(`Apple search unavailable: ${apple.reason instanceof Error ? apple.reason.message : "provider error"}`);
   const songs: Song[] = [];
   const seen = new Set<string>();
-  for (const song of [...(audius.status === "fulfilled" ? audius.value : []), ...(apple.status === "fulfilled" ? apple.value : [])]) {
+  for (const song of [...(youtube.status === "fulfilled" ? youtube.value : []), ...(audius.status === "fulfilled" ? audius.value : []), ...(apple.status === "fulfilled" ? apple.value : [])]) {
     const key = `${song.title} ${song.artist}`.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (seen.has(key)) continue;
     seen.add(key);
@@ -242,7 +256,7 @@ export async function getAppleCollection(collectionId: string): Promise<Collecti
     artworkUrl,
     cover: "static",
     accent: first?.accent ?? accentFor(collectionId),
-    description: "Album metadata and track availability from Apple. Available tracks play their official 30-second previews; Nocturne does not present them as full subscription streams.",
+    description: "Album metadata and track availability from Apple. Available tracks play their official 30-second previews; Adu does not present them as full subscription streams.",
     songs,
     sourceLabel: "Apple Music · Preview catalog",
   };

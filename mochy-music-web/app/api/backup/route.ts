@@ -20,7 +20,7 @@ const backupSchema = z.object({
 
 export async function GET() {
   const state = getState();
-  return NextResponse.json({ version: 1, application: "Nocturne", exportedAt: new Date().toISOString(), favorites: state.favorites, history: state.history, playlists: state.playlists, preferences: state.preferences }, {
+  return NextResponse.json({ version: 1, application: "Adu", exportedAt: new Date().toISOString(), favorites: state.favorites, history: state.history, playlists: state.playlists, preferences: state.preferences }, {
     headers: { "Content-Disposition": `attachment; filename="nocturne-backup-${new Date().toISOString().slice(0, 10)}.json"`, "Cache-Control": "no-store" },
   });
 }

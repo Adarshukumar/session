@@ -1,4 +1,5 @@
 import { applePreviewUrl, audiusStreamSources } from "@/lib/server/music";
+import { youtubeStream } from "@/lib/server/youtube";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,11 @@ async function stream(request: Request, provider: string, id: string) {
       if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) return new Response("Invalid Audius track ID", { status: 400 });
       sources = await audiusStreamSources(id);
     } else if (provider === "apple") sources = [await applePreviewUrl(id)];
-    else return new Response("Unknown music provider", { status: 404 });
+    else if (provider === "youtube") {
+      const kind = new URL(request.url).searchParams.get("kind") === "video" ? "video" : "audio";
+      const quality = Number(new URL(request.url).searchParams.get("quality"));
+      sources = [await youtubeStream(id, kind, quality)];
+    } else return new Response("Unknown music provider", { status: 404 });
   } catch (error) {
     return new Response(error instanceof Error ? error.message : "Music source unavailable", { status: 503 });
   }
@@ -26,7 +31,7 @@ async function stream(request: Request, provider: string, id: string) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
-      const headers = new Headers({ "User-Agent": "Nocturne/2.0", Accept: "audio/*,*/*;q=0.8" });
+      const headers = new Headers({ "User-Agent": "Adu/1.0", Accept: "audio/*,video/*,*/*;q=0.8" });
       if (range) headers.set("Range", range);
       if (conditional) headers.set("If-None-Match", conditional);
       const upstream = await fetch(source, { headers, redirect: "follow", signal: controller.signal, cache: "no-store" });

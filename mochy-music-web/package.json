@@ -1,8 +1,8 @@
 {
-  "name": "nocturne-music-web",
+  "name": "adu-music-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Nocturne: a source-honest Next.js music player with real catalogs, local media, lyrics, video, and Cover Flow.",
+  "description": "Adu: a source-honest Next.js music player with real catalogs, local media, lyrics, video, and Cover Flow.",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test:api": "node scripts/test-api.mjs",
     "test:browser": "node scripts/test-nocturne.mjs && node scripts/test-playback-transitions.mjs",
-    "test:lyrics": "node --experimental-strip-types scripts/test-lyrics.mjs"
+    "test:lyrics": "node --experimental-strip-types scripts/test-lyrics.mjs",
+    "test:provider": "node --experimental-strip-types scripts/test-youtube.mjs"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",
@@ -21,6 +22,7 @@
     "next": "^16.4.6",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "youtubei.js": "^18.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

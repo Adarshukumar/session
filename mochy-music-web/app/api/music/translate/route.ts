@@ -6,7 +6,7 @@ async function translate(text: string, target: string) {
   if (!text.trim()) return text;
   const parameters = new URLSearchParams({ client: "gtx", sl: "auto", tl: target, dt: "t", q: text });
   const response = await fetch(`https://translate.googleapis.com/translate_a/single?${parameters}`, {
-    headers: { Accept: "application/json", "User-Agent": "NocturneMusic/1.0" }, signal: AbortSignal.timeout(12_000), cache: "no-store",
+    headers: { Accept: "application/json", "User-Agent": "AduMusic/1.0" }, signal: AbortSignal.timeout(12_000), cache: "no-store",
   });
   if (!response.ok) throw new Error(`Google Translate returned ${response.status}`);
   const payload = await response.json() as unknown;

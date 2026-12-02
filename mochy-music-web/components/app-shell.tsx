@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Compass, Heart, Home, Library, ListMusic, Pause, Play, Repeat, Repeat1, Search, Settings, Shuffle, SkipBack, SkipForward, UserRound, Volume2, VolumeX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Artwork } from "./artwork";
-import { NocturneLogo } from "./nocturne-logo";
+import { AduLogo } from "./nocturne-logo";
 import { usePlayer } from "./player-provider";
 import { FullPlayer } from "./full-player";
 import { SongMenu } from "./song-menu";
@@ -27,7 +27,7 @@ function NavigationRail() {
   const { preferences } = usePlayer();
   return <aside className="noct-rail">
     <div className="noct-window-dots" aria-hidden="true"><i /><i /><i /></div>
-    <Link href="/" className="noct-rail-brand" aria-label="Nocturne home"><NocturneLogo /><span>NOCTURNE</span></Link>
+    <Link href="/" className="noct-rail-brand" aria-label="Adu home"><AduLogo /><span>ADU</span></Link>
     <nav aria-label="Main navigation">{navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} title={label} aria-label={label} className={activeRoute(pathname, href) ? "is-active" : ""} aria-current={activeRoute(pathname, href) ? "page" : undefined}><Icon size={21} strokeWidth={1.7} /><span>{label}</span></Link>)}</nav>
     <div className="noct-rail-bottom"><Link href="/settings" title="Settings" aria-label="Settings" className={pathname.startsWith("/settings") ? "is-active" : ""}><Settings size={21} strokeWidth={1.7} /><span>Settings</span></Link><Link href="/profile" title="Profile" aria-label="Profile" className={`noct-profile-link ${pathname.startsWith("/profile") ? "is-active" : ""}`}><span className="noct-avatar">{preferences.displayName.charAt(0).toUpperCase() || <UserRound size={17} />}</span><span>{preferences.displayName}</span></Link></div>
   </aside>;

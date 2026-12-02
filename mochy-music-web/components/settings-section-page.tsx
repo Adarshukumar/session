@@ -63,7 +63,7 @@ function PlayerShortcut() {
 
 function AccentPicker() {
   const { preferences, updatePreference } = usePlayer();
-  const choices = [{ name: "Nocturne", value: "#4a6bff" }, { name: "Peach", value: "#f0b89f" }, { name: "Sage", value: "#b4c7a4" }, { name: "Sky", value: "#a7c9e8" }];
+  const choices = [{ name: "Adu", value: "#4a6bff" }, { name: "Peach", value: "#f0b89f" }, { name: "Sage", value: "#b4c7a4" }, { name: "Sky", value: "#a7c9e8" }];
   return <div className="accent-picker"><span className="eyebrow">INTERFACE ACCENT</span><h3>A little more you.</h3><div>{choices.map((choice) => <button key={choice.name} className={preferences.accent === choice.value ? "is-active" : ""} onClick={() => updatePreference({ accent: choice.value })}><span style={{ background: choice.value }}>{preferences.accent === choice.value && <Check size={16} />}</span>{choice.name}</button>)}</div></div>;
 }
 
@@ -82,21 +82,28 @@ function StorageOverview() {
 }
 
 const integrations = [
-  { id: "youtube", name: "YouTube Music", description: "Streaming and library provider", mark: "▶", color: "#f33", reason: "No YouTube provider, API credentials, or licensed stream relay is configured." },
+  { id: "youtube", name: "YouTube Music", description: "Public catalog, full tracks, albums, and official music videos", mark: "▶", color: "#f33", reason: "The public catalog is active. Personal YouTube accounts, private libraries, likes, and account-only sessions are not connected." },
   { id: "spotify", name: "Spotify", description: "Playlist import and library provider", mark: "≋", color: "#1ed760", reason: "Spotify OAuth and a playback SDK session are not configured." },
   { id: "lastfm", name: "Last.fm", description: "Scrobble listening history", mark: "L", color: "#e13439", reason: "A Last.fm API key and authenticated user session are required." },
   { id: "discord", name: "Discord", description: "Share what you're listening to", mark: "D", color: "#6878e8", reason: "Discord Rich Presence requires a native desktop bridge; it is not available in this browser port." },
 ];
 function Integrations() {
   const { toast } = usePlayer();
-  return <><div className="integration-list">{integrations.map((integration) => <div className="integration-card" key={integration.id}><span className="integration-mark" style={{ color: integration.color }}>{integration.mark}</span><div><strong>{integration.name}</strong><p>{integration.description}</p><span>Not configured</span></div><button onClick={() => toast(integration.reason)}>Requirements</button></div>)}</div><div className="settings-native-note"><Cloud size={18} /><p>No provider account is contacted by this build. Local imports, generated previews, playback, and library storage work without OAuth. Provider support must be implemented with licensed APIs and secure server-side credentials before it can be enabled.</p></div></>;
+  return <><div className="integration-list">{integrations.map((integration) => <div className="integration-card" key={integration.id}><span className="integration-mark" style={{ color: integration.color }}>{integration.mark}</span><div><strong>{integration.name}</strong><p>{integration.description}</p><span>{integration.id === "youtube" ? "Catalog active · account not connected" : "Not configured"}</span></div><button onClick={() => toast(integration.reason)}>{integration.id === "youtube" ? "Details" : "Requirements"}</button></div>)}</div><div className="settings-native-note"><Cloud size={18} /><p>YouTube Music public catalog and media resolution are active without a personal account. Audius and Apple previews also work without OAuth. Spotify, Last.fm, Discord, private libraries, and cloud accounts remain unconnected.</p></div></>;
 }
 
 function Devices() {
   const { toast, playbackStatus } = usePlayer();
-  return <><div className="current-device"><span><Laptop size={28} /></span><div><small>THIS DEVICE</small><h3>Web browser</h3><p>HTML media + Web Audio · {playbackStatus}</p></div><i /></div><div className="device-grid"><Link href="/tv" className="device-card"><Tv size={30} /><span><strong>Nocturne TV</strong><small>Keyboard and remote-friendly layout</small></span><ArrowRight size={18} /></Link><button className="device-card" onClick={() => toast("Use your operating system's audio output settings. Per-device browser output selection is not configured in this build.")}><MonitorSpeaker size={30} /><span><strong>Audio output</strong><small>System default</small></span><ChevronRight size={18} /></button></div><div className="settings-native-note"><CircleAlert size={18} /><p>TV mode supports arrow keys, Enter, Space, and Backspace. Same-network discovery, Chromecast, and native remote pairing are not available in this browser build.</p></div></>;
+  return <><div className="current-device"><span><Laptop size={28} /></span><div><small>THIS DEVICE</small><h3>Web browser</h3><p>HTML media + Web Audio · {playbackStatus}</p></div><i /></div><div className="device-grid"><Link href="/tv" className="device-card"><Tv size={30} /><span><strong>Adu TV</strong><small>Keyboard and remote-friendly layout</small></span><ArrowRight size={18} /></Link><button className="device-card" onClick={() => toast("Use your operating system's audio output settings. Per-device browser output selection is not configured in this build.")}><MonitorSpeaker size={30} /><span><strong>Audio output</strong><small>System default</small></span><ChevronRight size={18} /></button></div><div className="settings-native-note"><CircleAlert size={18} /><p>TV mode supports arrow keys, Enter, Space, and Backspace. Same-network discovery, Chromecast, and native remote pairing are not available in this browser build.</p></div></>;
 }
 
 function Modules() {
-  return <><div className="modules-hero"><Puzzle size={34} /><span className="eyebrow">NOCTURNE MODULES</span><h2>Built to be more than one app.</h2><p>Android modules can replace native routes, themes, players, and menus. They cannot execute in a browser and are intentionally not emulated here.</p></div><div className="module-placeholder-grid">{["Module Store", "Installed Modules", "Module Repository"].map((name) => <div key={name}><Puzzle size={22} /><strong>{name}</strong><span>Native Android only</span></div>)}</div><a className="secondary-button module-source-link" href="https://github.com/realidkroo/Mochy-Music" target="_blank" rel="noreferrer">Explore the original project<ExternalLink size={16} /></a></>;
+  const active = [
+    ["YouTube Music", "Search · albums · full tracks · official videos"],
+    ["Audius", "Search · open full-track playback · comments"],
+    ["Apple Preview", "Catalog · albums · official 30-second previews"],
+    ["Local Music", "Audio/video imports · persistent device vault"],
+    ["Lyrics & Translation", "LRCLib → BetterLyrics → LyricsPlus fallback"],
+  ];
+  return <><div className="modules-hero"><Puzzle size={34} /><span className="eyebrow">ADU PROVIDER MODULES</span><h2>One player. Real sources.</h2><p>Adu routes search, collections, playback, lyrics, and video through the providers below. Combined search prefers a full YouTube Music match, then Audius, while Apple remains clearly labelled as preview-only.</p></div><div className="settings-group">{active.map(([name, detail]) => <div className="setting-row" key={name}><div className="setting-row-copy"><strong>{name}</strong><p>{detail}</p></div><span className="source-full">Active</span></div>)}</div><div className="modules-hero"><span className="eyebrow">NATIVE MODULE BOUNDARY</span><h2>Android code is not browser code.</h2><p>Native Android modules can replace routes, themes, players, and menus. They cannot execute in this web app. Monochrome, JioSaavn, Apple Music account streaming, Spotify Canvas, Widevine, and private-account modules are not simulated as connected.</p></div><div className="module-placeholder-grid">{["Module Store", "Native Android Modules", "Module Repository"].map((name) => <div key={name}><Puzzle size={22} /><strong>{name}</strong><span>Unavailable on web</span></div>)}</div><a className="secondary-button module-source-link" href="https://github.com/realidkroo/Mochy-Music" target="_blank" rel="noreferrer">Explore the original project<ExternalLink size={16} /></a></>;
 }

@@ -30,15 +30,15 @@ async function setRange(locator, value) { await locator.evaluate((input, next) =
 async function closePlayer() { if (await page.getByRole("button", { name: "Close player", exact: true }).count()) { await page.getByRole("button", { name: "Close player", exact: true }).click(); await page.locator(".full-player").waitFor({ state: "detached" }); } }
 async function hydrated(selector) { await page.locator(selector).first().waitFor({ state: "attached" }); await page.waitForFunction((query) => { const element = document.querySelector(query); return element && Object.keys(element).some((key) => key.startsWith("__reactProps$") || key.startsWith("__reactFiber$")); }, selector); }
 async function openPlayer(pageName = "Now Playing") { if (await page.getByRole("button", { name: "Close player", exact: true }).count()) { await page.locator(".noct-player-tabs").getByRole("button", { name: pageName, exact: true }).click(); return; } await hydrated(".noct-dock-open"); await page.locator(".noct-dock-open").click(); if (pageName !== "Now Playing") await page.locator(".noct-player-tabs").getByRole("button", { name: pageName, exact: true }).click(); }
-const importName = `Nocturne Verification ${Date.now()}.mp3`;
+const importName = `Adu Verification ${Date.now()}.mp3`;
 const fixtureSong = (id, overrides = {}) => ({ id, title: "Fixture Song", artist: "Fixture Artist", artistId: "fixture-artist", album: "Fixture Album", collectionId: "apple-collection-123", duration: 30, originalDuration: 200, cover: "blue", accent: "#4a6bff", audioUrl: "/api/media/ambient-1.mp3", mediaKind: "apple", playbackType: "preview", sourceLabel: "Apple · Official 30-second preview", releaseDate: "2024-04-01", genre: "Electronic", ...overrides });
 
-await check("startup mounts two real audio decks and Nocturne identity", async () => {
+await check("startup mounts two real audio decks and Adu identity", async () => {
   await context.request.patch(`${base}/api/state`, { data: { playback: { queue: ["mochy-ambient-1", "mochy-ambient-2", "mochy-ambient-3", "mochy-ambient-4"], currentSongId: "mochy-ambient-1", currentTime: 0 } } });
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await page.locator("audio[data-active='true']").waitFor({ state: "attached" });
   if (await page.locator("audio").count() !== 2) throw new Error("Crossfade decks are not mounted");
-  if (!(await page.title()).includes("Nocturne")) throw new Error("Nocturne metadata missing");
+  if (!(await page.title()).includes("Adu")) throw new Error("Adu metadata missing");
   await page.locator(".noct-rail-brand .nocturne-logo").waitFor();
   await page.locator(".noct-hero").waitFor();
   await shot("home-desktop", true);
@@ -163,7 +163,7 @@ await check("synchronized lyric lines follow, seek, and translate", async () => 
 
 await check("listener notes, replies, likes and persistence work locally", async () => {
   await page.locator(".noct-player-tabs").getByRole("button", { name: "Comments", exact: true }).click();
-  const text = `Nocturne test note ${Date.now()}`;
+  const text = `Adu test note ${Date.now()}`;
   await page.getByRole("textbox", { name: "Write a listener comment" }).fill(text);
   await page.getByRole("button", { name: "Write comment", exact: true }).click();
   await page.getByText(text, { exact: true }).waitFor();
@@ -195,7 +195,11 @@ await check("similar tab renders and plays real result-shaped catalog rows", asy
 await check("grouped search, dynamic album, unavailable track and artist cache", async () => {
   const songs = [fixtureSong("apple-fixture-1"), fixtureSong("apple-fixture-2", { title: "Unavailable Fixture", audioUrl: "", playbackType: "unavailable", sourceLabel: "Apple · Preview unavailable", originalDuration: 210 }), fixtureSong("audius-fixture-1", { title: "Open Fixture", mediaKind: "audius", playbackType: "full", duration: 48, originalDuration: undefined, sourceLabel: "Audius · Full track", collectionId: "audius-fixture" })];
   await page.unroute("**/api/music/search?**");
-  await page.route("**/api/music/search?**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ query: "Fixture Artist", songs, warnings: [] }) }));
+  await page.route("**/api/music/search?**", (route) => {
+    const scope = new URL(route.request().url()).searchParams.get("scope") ?? "all";
+    const scoped = scope === "audius" ? songs.filter((song) => song.mediaKind === "audius") : scope === "apple" ? songs.filter((song) => song.mediaKind === "apple") : songs;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ query: "Fixture Artist", songs: scoped, warnings: [] }) });
+  });
   await page.route("**/api/music/collection/apple-collection-123", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "apple-collection-123", title: "Fixture Album", artist: "Fixture Artist", artistId: "fixture-artist", year: "2024", cover: "blue", accent: "#4a6bff", description: "Test-only album fixture used to verify dynamic album behavior.", sourceLabel: "Apple · Album metadata and official previews", songs: songs.slice(0, 2) }) }));
   await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
   await hydrated(".noct-search-bar input");
@@ -203,13 +207,13 @@ await check("grouped search, dynamic album, unavailable track and artist cache",
   await page.locator(".noct-search-results-body").waitFor({ timeout: 30000 });
   await page.locator(".noct-search-albums .noct-album-card").filter({ hasText: "Fixture Album" }).waitFor({ timeout: 30000 });
   await shot("search-desktop", true);
-  await page.getByRole("button", { name: "Full tracks", exact: true }).click();
+  await page.getByRole("button", { name: "Audius", exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll(".noct-search-track-list .song-row").length === 1);
   await page.locator(".noct-search-track-list").getByText("Open Fixture", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Play all 1 result", exact: true }).click();
   await page.waitForFunction(() => { const audio = document.querySelector("audio[data-active='true']"); return audio?.currentSrc.includes("/api/media/") && !audio.paused; });
-  await page.getByRole("button", { name: "30s previews", exact: true }).click();
-  await page.waitForFunction(() => document.querySelectorAll(".noct-search-track-list .song-row").length === 1);
+  await page.getByRole("button", { name: "Apple previews", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".noct-search-track-list .song-row").length === 2);
   await page.getByText("Fixture Song", { exact: true }).first().waitFor();
   await page.getByRole("button", { name: "All sources", exact: true }).click();
   await page.locator(".noct-search-albums .noct-album-card").filter({ hasText: "Fixture Album" }).waitFor();
@@ -221,6 +225,34 @@ await check("grouped search, dynamic album, unavailable track and artist cache",
   await page.goto(`${base}/artist/fixture-artist`, { waitUntil: "domcontentloaded" });
   await page.locator(".noct-artist-tracks").getByText("Open Fixture", { exact: true }).waitFor();
   if (await page.locator(".noct-artist-tracks .song-row").count() !== 2) throw new Error("Artist cache did not retain real search results");
+});
+
+await check("YouTube video results route real audio and synchronized visual media", async () => {
+  const videoSong = fixtureSong("youtube:dQw4w9WgXcQ", {
+    title: "Official Fixture Video", mediaKind: "youtube", playbackType: "full", duration: 48,
+    originalDuration: 48, collectionId: "youtube", sourceLabel: "YouTube Music · official video",
+    audioUrl: "/api/music/stream/youtube/dQw4w9WgXcQ",
+    videoUrl: "/api/music/stream/youtube/dQw4w9WgXcQ?kind=video&quality=720",
+    artworkUrl: undefined,
+  });
+  await page.unroute("**/api/music/search?**");
+  await page.route("**/api/music/search?**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ query: "Official Fixture", songs: new URL(route.request().url()).searchParams.get("scope") === "videos" ? [videoSong] : [], warnings: [] }) }));
+  await page.route("**/api/music/stream/youtube/**", async (route) => {
+    const media = route.request().url().includes("kind=video") ? "visual-1-720.webm" : "ambient-1.mp3";
+    const response = await route.fetch({ url: `${base}/api/media/${media}` });
+    await route.fulfill({ response });
+  });
+  await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("textbox", { name: "Search music" }).fill("Official Fixture");
+  await page.getByRole("button", { name: "Videos", exact: true }).click();
+  await page.locator(".noct-search-track-list").getByText("Official Fixture Video", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Play all 1 result", exact: true }).click();
+  await page.waitForFunction(() => { const media = document.querySelector("audio[data-active='true']"); return media?.currentSrc.includes("/api/music/stream/youtube/") && !media.paused; });
+  await openPlayer("Video");
+  await page.locator(".video-surface").waitFor();
+  await page.waitForFunction(() => { const video = document.querySelector(".video-surface"); return video && video.currentSrc.includes("kind=video") && video.readyState >= 2 && !video.paused; });
+  await page.getByText("YOUTUBE MUSIC · OFFICIAL VIDEO", { exact: true }).waitFor();
+  await closePlayer();
 });
 
 await check("Cover Flow and grid render cached albums, keyboard selection and pointer drag", async () => {
@@ -255,7 +287,7 @@ await check("Cover Flow and grid render cached albums, keyboard selection and po
 await check("playlist create, play and delete operate on server state", async () => {
   await page.goto(`${base}/library`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /Playlists/ }).first().click();
-  const name = `Nocturne test ${Date.now()}`;
+  const name = `Adu test ${Date.now()}`;
   await page.getByRole("textbox", { name: "Playlist name" }).fill(name);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const card = page.locator(".noct-playlist-library-grid article").filter({ hasText: name });
@@ -268,7 +300,7 @@ await check("playlist create, play and delete operate on server state", async ()
 await check("plugin filters, appearance pack and validated backup work", async () => {
   await page.goto(`${base}/settings`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /Official/ }).click();
-  if (await page.locator(".noct-plugin-card").count() !== 4) throw new Error("Official plugin filter failed");
+  if (await page.locator(".noct-plugin-card").count() !== 5) throw new Error("Official plugin filter failed");
   await page.getByRole("button", { name: /Installed/ }).click();
   await page.locator("input[type=file][accept='application/json,.json']").setInputFiles({ name: "midnight.nocturne.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ name: "Verification Blue", accent: "#4a6bff" })) });
   await page.getByText(/Installed “Verification Blue” appearance pack/).waitFor();

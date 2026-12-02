@@ -83,9 +83,9 @@ export function LyricsPanel() {
     </div>
     {translationError && <p className="noct-inline-error" role="alert">{translationError}</p>}
     <div className={`noct-lyrics-scroll ${timed ? "is-timed" : ""}`} ref={containerRef} onPointerDown={() => setFollow(false)}>
-      {instrumental ? <div className="noct-player-empty"><Music2 size={38} /><h3>An original instrumental.</h3><p>This bundled Nocturne soundscape has no vocal lyrics.</p></div> :
+      {instrumental ? <div className="noct-player-empty"><Music2 size={38} /><h3>An original instrumental.</h3><p>This bundled Adu soundscape has no vocal lyrics.</p></div> :
         loading ? <div className="noct-player-empty"><LoaderCircle className="spin" size={32} /><h3>Finding the right words…</h3><p>Searching LRCLib, BetterLyrics, and LyricsPlus.</p></div> :
-        error ? <div className="noct-player-empty"><AlertCircle size={34} /><h3>No verified lyrics found</h3><p>{error} Nocturne never fills this space with invented lyrics.</p><button className="noct-button" onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={16} />Try again</button></div> :
+        error ? <div className="noct-player-empty"><AlertCircle size={34} /><h3>No verified lyrics found</h3><p>{error} Adu never fills this space with invented lyrics.</p><button className="noct-button" onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={16} />Try again</button></div> :
         lines.length ? <div className="noct-lyric-lines">{lines.map((line, index) => {
           const active = index === activeIndex;
           const past = activeIndex >= 0 && index < activeIndex;

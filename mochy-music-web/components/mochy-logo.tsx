@@ -1,1 +1,1 @@
-export { NocturneLogo as MochyLogo } from "./nocturne-logo";
+export { AduLogo as MochyLogo } from "./nocturne-logo";

@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "Invalid Audius track ID." } }, { status: 400 });
   try {
-    const response = await fetch(`https://api.audius.co/v1/tracks/${encodeURIComponent(id)}/comments?app_name=NocturneMusic&limit=50`, { headers: { Accept: "application/json", "User-Agent": "NocturneMusic/1.0" }, signal: AbortSignal.timeout(10_000), next: { revalidate: 60 } });
+    const response = await fetch(`https://api.audius.co/v1/tracks/${encodeURIComponent(id)}/comments?app_name=AduMusic&limit=50`, { headers: { Accept: "application/json", "User-Agent": "AduMusic/1.0" }, signal: AbortSignal.timeout(10_000), next: { revalidate: 60 } });
     if (!response.ok) throw new Error(`Audius comments returned ${response.status}`);
     const payload = await response.json() as { data?: CommentRecord[] };
     const comments = (payload.data ?? []).filter((comment) => (comment.message ?? comment.body)?.trim()).map((comment) => ({

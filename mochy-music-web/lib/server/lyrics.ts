@@ -51,7 +51,7 @@ export function ttmlToLrc(ttml: string) {
 
 async function fetchProvider(url: string, timeout = 8000) {
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "Nocturne/2.0 (+https://github.com/Adarshukumar/session)" },
+    headers: { Accept: "application/json", "User-Agent": "Adu/2.0 (+https://github.com/Adarshukumar/session)" },
     signal: AbortSignal.timeout(timeout), cache: "no-store",
   });
   if (!response.ok) throw new Error(`Lyrics provider returned ${response.status}`);

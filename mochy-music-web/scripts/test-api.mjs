@@ -122,14 +122,16 @@ await check("capability manifest distinguishes external services", async () => {
   const { response, body } = await json("/api/capabilities");
   assert.equal(response.status, 200);
   assert.equal(body.local.videoPlayback, true);
-  assert.equal(body.external.youtube.configured, false);
+  assert.equal(body.catalog.youtubeMusic.configured, true);
+  assert.equal(body.catalog.youtubeMusic.video, true);
+  assert.equal(body.external.youtubeAccount.configured, false);
   assert.match(body.external.cloudSync.reason, /not a synchronized account/);
 });
 await check("catalog failures remain explicit and keep original offline media", async () => {
   const { response, body } = await json("/api/music/home");
   assert.equal(response.status, 200);
   assert.ok(body.sections.some((section) => section.id === "offline" && section.songs.length === 4));
-  assert.ok(body.sections.flatMap((section) => section.songs).every((song) => song.sourceLabel.includes("Nocturne") || song.mediaKind !== "demo"));
+  assert.ok(body.sections.flatMap((section) => section.songs).every((song) => song.sourceLabel.includes("Adu") || song.mediaKind !== "demo"));
   const invalid = await json("/api/music/search?q=%20");
   assert.equal(invalid.response.status, 400);
 });

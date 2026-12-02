@@ -17,7 +17,7 @@ export function CollectionPage({ id }: { id: string }) {
   const { allSongs, playTrack, currentSong, isPlaying, togglePlay, toggleShuffle, shuffle, openSongMenu, toast, playNext, playlists, createPlaylist, deletePlaylist } = usePlayer();
   const offline = collections.find((item) => item.id === id);
   const [remote, setRemote] = useState<CollectionDetail | null>(null);
-  const [loading, setLoading] = useState(id.startsWith("apple-collection-"));
+  const [loading, setLoading] = useState(id.startsWith("apple-collection-") || id.startsWith("youtube-collection-"));
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -26,7 +26,7 @@ export function CollectionPage({ id }: { id: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!id.startsWith("apple-collection-")) return;
+    if (!id.startsWith("apple-collection-") && !id.startsWith("youtube-collection-")) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => { setLoading(true); setError("");
     fetch(`/api/music/collection/${encodeURIComponent(id)}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
@@ -43,7 +43,7 @@ export function CollectionPage({ id }: { id: string }) {
     if (offline) {
       const tracks = offline.songIds.map((songId) => allSongs.find((song) => song.id === songId)).filter((song): song is Song => Boolean(song));
       const first = tracks[0];
-      return { id: offline.id, title: offline.title, artist: offline.subtitle, artistId: first?.artistId ?? "nocturne", year: offline.year, artworkUrl: first?.artworkUrl, cover: offline.cover, accent: offline.accent, description: offline.description, songs: tracks, sourceLabel: "Nocturne originals" };
+      return { id: offline.id, title: offline.title, artist: offline.subtitle, artistId: first?.artistId ?? "nocturne", year: offline.year, artworkUrl: first?.artworkUrl, cover: offline.cover, accent: offline.accent, description: offline.description, songs: tracks, sourceLabel: "Adu originals" };
     }
     if (id === "local-imports") {
       const tracks = allSongs.filter((song) => song.mediaKind === "local");

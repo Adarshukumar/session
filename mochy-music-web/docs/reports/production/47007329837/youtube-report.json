@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-03T01:09:33.230Z",
+  "base": "https://mochy-music.vercel.app",
+  "query": "Never Gonna Give You Up Rick Astley",
+  "buildRevision": "172191cfb222bdb3f7ce2952530cb78994c9cf0b",
+  "results": [
+    {
+      "name": "deployed revision and embed security policy",
+      "status": "passed",
+      "detail": {
+        "buildRevision": "172191cfb222bdb3f7ce2952530cb78994c9cf0b",
+        "playback": "Official embedded player, one audio/video clock; opt-in search only; not used on Home; availability varies by upload"
+      }
+    },
+    {
+      "name": "real catalog recording identity, matched choices, and exact artwork",
+      "status": "passed",
+      "detail": {
+        "song": {
+          "id": "youtube:dQw4w9WgXcQ",
+          "title": "Never Gonna Give You Up",
+          "artist": "Rick Astley",
+          "duration": 214
+        },
+        "choices": [
+          {
+            "id": "dQw4w9WgXcQ",
+            "title": "Never Gonna Give You Up",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          },
+          {
+            "id": "RrESvSRNpeo",
+            "title": "Never Gonna Give You Up (7'' Mix)",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          }
+        ],
+        "artwork": {
+          "available": true,
+          "upstreamStatus": 206,
+          "contentType": "image/jpeg",
+          "contentRange": "bytes 0-0/19147",
+          "contentLength": "1"
+        }
+      }
+    },
+    {
+      "name": "real YouTube audio/picture, pause, seek, duration, and view continuity",
+      "status": "failed",
+      "error": "frame.waitForFunction: Timeout 60000ms exceeded.; mediaError=; video={\"paused\":false,\"time\":59.563463,\"duration\":213.061,\"ready\":4,\"muted\":false,\"volume\":0.6431799482879725,\"rate\":1,\"videoWidth\":854,\"videoHeight\":480}"
+    },
+    {
+      "name": "hosted mobile bounds, visible correction picker, and reduced motion",
+      "status": "failed",
+      "error": "page.waitForFunction: Timeout 15000ms exceeded."
+    },
+    {
+      "name": "no hosted application or CSP errors",
+      "status": "passed",
+      "detail": {
+        "browserErrors": 0,
+        "extractionRequests": 0
+      }
+    }
+  ],
+  "warnings": [],
+  "cleanupErrors": [],
+  "passed": 3,
+  "failed": 2,
+  "playedVideoId": "dQw4w9WgXcQ"
+}

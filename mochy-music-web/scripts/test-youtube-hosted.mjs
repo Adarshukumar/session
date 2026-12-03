@@ -120,7 +120,12 @@ try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-US" });
     page = await context.newPage();
     page.on("pageerror", (error) => browserErrors.push(`page: ${error.message}`));
-    page.on("console", (message) => { if (message.type() === "error" && !message.text().includes("Failed to load resource")) browserErrors.push(`console: ${message.text()}`); });
+    page.on("console", (message) => {
+      if (message.type() !== "error" || message.text().includes("Failed to load resource")) return;
+      if (message.text().includes("Permissions policy violation: compute-pressure")) {
+        if (!report.warnings.includes(message.text())) report.warnings.push(message.text());
+      } else browserErrors.push(`console: ${message.text()}`);
+    });
     page.on("request", (request) => { if (request.url().includes("/api/music/stream/youtube/")) extractionRequests.push(request.url()); });
     await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
     await page.getByRole("textbox", { name: "Search music" }).fill(query);
@@ -152,7 +157,7 @@ try {
     assert.ok(initial.videoWidth > 0 && initial.videoHeight > 0, "No decoded video picture");
     assert.equal(await page.locator("audio").evaluateAll((decks) => decks.every((audio) => audio.paused)), true, "A native audio deck is also playing");
     assert.equal(extractionRequests.length, 0, "The old server-side YouTube extraction route was used");
-    await page.evaluate(() => { window.__aduHostedIframe = document.querySelector(".youtube-engine-host iframe"); });
+    await page.evaluate(() => { window.__aduHostedIframe = document.querySelector(".youtube-video-mount iframe"); });
     await page.locator(".noct-dock-open").click();
     await page.locator(".noct-player-tabs").getByRole("button", { name: "Video", exact: true }).click();
     await page.locator(".youtube-video-mount iframe").waitFor({ timeout: 20_000 });
@@ -174,7 +179,7 @@ try {
     await page.locator(".video-controls").getByRole("button", { name: "Play", exact: true }).click();
     await youtubeFrame.waitForFunction((time) => { const video = document.querySelector("video"); return video && !video.paused && video.currentTime > time + 0.25; }, seekTarget, { polling: 100, timeout: 30_000 });
     await page.locator(".noct-player-tabs").getByRole("button", { name: "Now Playing", exact: true }).click();
-    await page.locator(".youtube-engine-home iframe").waitFor({ timeout: 15_000 });
+    await page.locator(".youtube-engine-home iframe").waitFor({ state: "attached", timeout: 15_000 });
     const beforeView = (await videoState()).time;
     await youtubeFrame.waitForFunction((time) => (document.querySelector("video")?.currentTime ?? 0) > time + 0.2, beforeView, { polling: 100, timeout: 15_000 });
     await page.locator(".noct-player-tabs").getByRole("button", { name: "Video", exact: true }).click();

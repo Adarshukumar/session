@@ -72,7 +72,7 @@ type PlayerContextValue = {
   videoError: string | null;
   currentVideoChoice: VideoChoice | null;
   selectVideoChoice: (choice: VideoChoice) => void;
-  setYouTubeMount: (node: HTMLElement | null) => void;
+  youtubeEngine: ReactNode;
   videoRef: RefObject<HTMLVideoElement | null>;
   setVideoRef: (node: HTMLVideoElement | null) => void;
   analyser: () => AnalyserNode | null;
@@ -151,7 +151,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [videoError, setVideoError] = useState<string | null>(null);
   const [autoQuality, setAutoQuality] = useState<360 | 720>(720);
   const [youtubeChoice, setYoutubeChoice] = useState<VideoChoice | null>(null);
-  const [youtubeMount, setYouTubeMount] = useState<HTMLElement | null>(null);
   const [youtubeRevision, setYoutubeRevision] = useState(0);
   const youtubeRef = useRef<YouTubeHandle>(null);
   const youtubeReadyRef = useRef(false);
@@ -1004,7 +1003,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     preferences, updatePreference: updatePreferences,
     backendReady, backendError, playbackRate: preferences.playbackRate, eqEnabled: preferences.eqEnabled,
     eqBands: preferences.eqBands, effects: preferences.effects, crossfade: preferences.crossfade,
-    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, currentVideoChoice, selectVideoChoice, setYouTubeMount, videoRef, setVideoRef,
+    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, currentVideoChoice, selectVideoChoice, videoRef, setVideoRef,
+    youtubeEngine: youtubeActive && /^[A-Za-z0-9_-]{11}$/.test(currentYoutubeId) ? <YouTubeEngine key={`${currentYoutubeId}:${youtubeRevision}`} ref={youtubeRef} videoId={currentYoutubeId} title={`${baseSong.artist} — ${baseSong.title}`}
+      onReady={handleYouTubeReady} onTime={handleYouTubeTime} onDuration={setMediaDuration} onPlay={handleYouTubePlaying} onPause={handleYouTubePause}
+      onEnded={() => { setVideoBuffering(false); handleEnded(); }} onBuffering={() => { setBuffering(true); setVideoBuffering(true); }}
+      onBlocked={() => { youtubePlayingRef.current = false; pendingPlayRef.current = false; setPlaying(false); setPlaybackStatus("paused"); setMediaError("Browser autoplay was blocked. Press Play again."); }}
+      onError={handleYouTubeError} /> : null,
     analyser: getAnalyser,
     playSong, togglePlay, next, previous, seek,
     setVolume: (value) => updatePreferences({ volume: Math.max(0, Math.min(1, value)) }),
@@ -1035,20 +1039,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setVideoQuality: (quality) => updatePreferences({ videoQuality: quality }),
     setVideoFit: (fit) => updatePreferences({ videoFit: fit }),
     requestPictureInPicture, refreshLibrary, importMedia, removeImportedSong, createPlaylist, updatePlaylist, deletePlaylist,
-  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, currentVideoChoice, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, registerTracks, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, selectVideoChoice, setVideoRef, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
+  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, currentVideoChoice, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, registerTracks, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, selectVideoChoice, setVideoRef, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume, baseSong.artist, baseSong.title, currentYoutubeId, handleEnded, handleYouTubeError, handleYouTubePause, handleYouTubePlaying, handleYouTubeReady, handleYouTubeTime, youtubeActive, youtubeRevision]);
 
   return <PlayerContext.Provider value={value}>
     <MotionConfig reducedMotion={preferences.motion ? "user" : "always"}>
       {children}
       <audio ref={audioRef} data-deck="0" data-active={activeDeck === 0 ? "true" : "false"} preload="metadata" {...audioEventHandlers} />
       <audio ref={secondaryAudioRef} data-deck="1" data-active={activeDeck === 1 ? "true" : "false"} preload="metadata" {...audioEventHandlers} />
-      {youtubeActive && /^[A-Za-z0-9_-]{11}$/.test(currentYoutubeId) && <div className="youtube-engine-host">
-        <YouTubeEngine key={`${currentYoutubeId}:${youtubeRevision}`} ref={youtubeRef} videoId={currentYoutubeId} title={`${baseSong.artist} — ${baseSong.title}`} mount={youtubeMount}
-          onReady={handleYouTubeReady} onTime={handleYouTubeTime} onDuration={setMediaDuration} onPlay={handleYouTubePlaying} onPause={handleYouTubePause}
-          onEnded={() => { setVideoBuffering(false); handleEnded(); }} onBuffering={() => { setBuffering(true); setVideoBuffering(true); }}
-          onBlocked={() => { youtubePlayingRef.current = false; pendingPlayRef.current = false; setPlaying(false); setPlaybackStatus("paused"); setMediaError("Browser autoplay was blocked. Press Play again."); }}
-          onError={handleYouTubeError} />
-      </div>}
     </MotionConfig>
   </PlayerContext.Provider>;
 }

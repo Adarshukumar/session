@@ -14,6 +14,10 @@ const initial = await fetch(`${base}/api/state`).then((response) => response.jso
 await fetch(`${base}/api/state`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences: { ...initial.preferences, repeat: "off", crossfade: 0 }, playback: { queue: ["mochy-ambient-1", "mochy-ambient-2", "mochy-ambient-3", "mochy-ambient-4"], currentSongId: "mochy-ambient-1", currentTime: 0 } }) });
 await page.goto(`${base}/settings/audio-lab`, { waitUntil: "domcontentloaded" });
 await page.getByRole("slider", { name: "Crossfade seconds" }).waitFor();
+await page.waitForFunction(() => {
+  const slider = document.querySelector("input[aria-label='Crossfade seconds']");
+  return slider && Object.keys(slider).some((key) => key.startsWith("__reactProps$") || key.startsWith("__reactFiber$"));
+});
 
 await check("two-deck crossfade overlaps and transfers active source", async () => {
   await setRange(page.getByRole("slider", { name: "Crossfade seconds" }), 3);

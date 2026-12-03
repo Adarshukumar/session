@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 type YouTubePlayer = {
   destroy: () => void;
@@ -46,7 +46,6 @@ export type YouTubeHandle = {
 type Props = {
   videoId: string;
   title: string;
-  mount: HTMLElement | null;
   onReady: () => void;
   onTime: (time: number) => void;
   onDuration: (duration: number) => void;
@@ -63,7 +62,6 @@ export const YouTubeEngine = forwardRef<YouTubeHandle, Props>(function YouTubeEn
   const homeRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const callbacksRef = useRef(props);
-  const [ready, setReady] = useState(false);
   useEffect(() => { callbacksRef.current = props; });
 
   useImperativeHandle(ref, () => ({
@@ -84,7 +82,6 @@ export const YouTubeEngine = forwardRef<YouTubeHandle, Props>(function YouTubeEn
     let disposed = false;
     let timer: ReturnType<typeof setInterval> | undefined;
     let startup: ReturnType<typeof setTimeout> | undefined;
-    setReady(false);
     const host = homeRef.current;
     const fail = (code: number) => {
       if (disposed) return;
@@ -108,7 +105,6 @@ export const YouTubeEngine = forwardRef<YouTubeHandle, Props>(function YouTubeEn
         onReady: () => {
           if (disposed) return;
           if (startup) clearTimeout(startup);
-          setReady(true);
           callbacksRef.current.onReady();
           timer = setInterval(() => {
             if (disposed || !playerRef.current) return;
@@ -140,15 +136,7 @@ export const YouTubeEngine = forwardRef<YouTubeHandle, Props>(function YouTubeEn
     };
   }, [props.videoId]);
 
-  useEffect(() => {
-    const player = playerRef.current;
-    const home = homeRef.current;
-    if (!ready || !player || !home) return;
-    const frame = player.getIframe();
-    const destination = props.mount ?? home;
-    if (frame.parentElement !== destination) destination.appendChild(frame);
-    frame.classList.toggle("youtube-engine-frame--visible", Boolean(props.mount));
-  }, [props.mount, ready]);
-
-  return <div ref={homeRef} className="youtube-engine-home" aria-hidden={Boolean(props.mount)} />;
+  // Never reparent this iframe: browsers reload an iframe's browsing context
+  // when it moves to another DOM parent, resetting the real YouTube clock.
+  return <div ref={homeRef} className="youtube-engine-home" />;
 });

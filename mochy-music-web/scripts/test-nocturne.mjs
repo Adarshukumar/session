@@ -28,7 +28,7 @@ async function check(name, operation) {
 async function shot(name, fullPage = false) { await page.waitForTimeout(750); await page.screenshot({ path: `docs/reports/nocturne/${name}.png`, fullPage }); }
 async function audioState() { return page.locator("audio[data-active='true']").evaluate((audio) => ({ src: audio.currentSrc, paused: audio.paused, time: audio.currentTime, duration: audio.duration, ready: audio.readyState, rate: audio.playbackRate })); }
 async function setRange(locator, value) { await locator.evaluate((input, next) => { const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; setter.call(input, String(next)); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); }, value); }
-async function closePlayer() { if (await page.getByRole("button", { name: "Close player", exact: true }).count()) { await page.getByRole("button", { name: "Close player", exact: true }).click(); await page.locator(".full-player").waitFor({ state: "detached" }); } }
+async function closePlayer() { if (await page.getByRole("button", { name: "Close player", exact: true }).count()) { await page.getByRole("button", { name: "Close player", exact: true }).click(); await page.locator(".full-player[aria-hidden='true']").waitFor({ state: "attached" }); } }
 async function hydrated(selector) { await page.locator(selector).first().waitFor({ state: "attached" }); await page.waitForFunction((query) => { const element = document.querySelector(query); return element && Object.keys(element).some((key) => key.startsWith("__reactProps$") || key.startsWith("__reactFiber$")); }, selector); }
 async function openPlayer(pageName = "Now Playing") { if (await page.getByRole("button", { name: "Close player", exact: true }).count()) { await page.locator(".noct-player-tabs").getByRole("button", { name: pageName, exact: true }).click(); return; } await hydrated(".noct-dock-open"); await page.locator(".noct-dock-open").click(); if (pageName !== "Now Playing") await page.locator(".noct-player-tabs").getByRole("button", { name: pageName, exact: true }).click(); }
 const importName = `Adu Verification ${Date.now()}.mp3`;
@@ -271,6 +271,7 @@ await check("YouTube uses one stable embedded clock for sound, picture, seeking,
     window.YT = { Player: FixturePlayer };
   });
   await page.reload({ waitUntil: "domcontentloaded" });
+  await hydrated("input[aria-label='Search music']");
   await page.getByRole("textbox", { name: "Search music" }).fill("Official Fixture");
   await page.getByRole("button", { name: "Music videos", exact: true }).click();
   await page.locator(".noct-search-track-list").getByText("Official Fixture Video", { exact: true }).waitFor();
@@ -283,6 +284,7 @@ await check("YouTube uses one stable embedded clock for sound, picture, seeking,
   await page.locator(".youtube-video-mount iframe").evaluate((frame) => { frame.dataset.fixtureStable = "yes"; });
   await page.getByText(/OFFICIAL VIDEO.*ONE PLAYER/).waitFor();
   await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.time > 0.35);
+  await page.locator(".youtube-video-player").hover({ position: { x: 30, y: 180 } });
   await page.locator(".video-controls").getByRole("button", { name: "Pause", exact: true }).click();
   await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.state === 2);
   const pausedAt = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
@@ -294,7 +296,7 @@ await check("YouTube uses one stable embedded clock for sound, picture, seeking,
   await page.locator(".video-controls").getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.state === 1);
   await page.locator(".noct-player-tabs").getByRole("button", { name: "Now Playing", exact: true }).click();
-  await page.locator(".youtube-engine-home iframe").waitFor();
+  await page.locator(".youtube-engine-home iframe").waitFor({ state: "attached" });
   const timeBeforeView = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
   await page.waitForTimeout(450);
   const timeAfterView = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
@@ -328,6 +330,15 @@ await check("YouTube uses one stable embedded clock for sound, picture, seeking,
   await page.waitForFunction(() => {
     const rect = document.querySelector(".youtube-video-canvas")?.getBoundingClientRect();
     return rect && rect.left >= 0 && rect.right <= window.innerWidth + 1;
+  }, undefined, { timeout: 5000 }).catch(async (error) => {
+    const geometry = await page.evaluate(() => ({
+      viewport: window.innerWidth, scrollX: window.scrollX, bodyWidth: document.body.scrollWidth,
+      ...Object.fromEntries([".full-player", ".noct-player-stage", ".youtube-persistent-page", ".youtube-video-player", ".youtube-video-canvas"].map((selector) => {
+        const element = document.querySelector(selector); const rect = element?.getBoundingClientRect();
+        return [selector, { left: rect?.left, right: rect?.right, width: rect?.width, scrollLeft: element?.scrollLeft, transform: element ? getComputedStyle(element).transform : null }];
+      })),
+    }));
+    throw new Error(`${error.message}; geometry=${JSON.stringify(geometry)}`);
   });
   await page.getByRole("combobox", { name: "Video version", exact: true }).waitFor({ state: "visible" });
   const widths = await page.evaluate(() => {

@@ -1,4 +1,4 @@
-.full-player { position: fixed; inset: 0; z-index: 150; background: #0c0c0e; overflow: hidden; isolation: isolate; }
+.full-player { position: fixed; inset: 0; z-index: 150; background: #0c0c0e; overflow: clip; isolation: isolate; }
 .full-player-background { position: absolute; inset: -50px; z-index: -2; overflow: hidden; background: #0c0c0e; }
 .full-player-background > .artwork { width: 100%; height: 100%; aspect-ratio: auto; filter: blur(80px) saturate(115%); opacity: .26; transform: scale(1.25); }
 .full-player-background > div { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,8,10,.25), #0b0b0dd9 60%, #0b0b0d 100%); }
@@ -231,9 +231,10 @@
   .video-error { bottom: 65px; }
 }
 
-/* The same YouTube iframe is moved here from the provider; it is never remounted
-   when listeners change views, so audio and picture keep one continuous clock. */
-.youtube-engine-host { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; overflow: hidden; opacity: .001; pointer-events: none; z-index: -1; }
+/* The official iframe remains in this persistent view, even while it is hidden.
+   Only visibility changes between player pages; the DOM parent never changes. */
+.youtube-persistent-page { height: 100%; min-height: 0; }
+.youtube-persistent-page[hidden] { display: none; }
 .youtube-engine-home, .youtube-video-mount, .youtube-video-mount iframe { width: 100%; height: 100%; border: 0; }
 .youtube-video-mount { position: absolute; inset: 0; z-index: 1; background: #000; }
 .youtube-video-mount iframe { display: block; }

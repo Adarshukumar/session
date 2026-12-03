@@ -258,7 +258,7 @@ function NativeVideoPlayer() {
 
 function YouTubeVideoPlayer() {
   const { currentSong, currentVideoChoice, selectVideoChoice, isPlaying, togglePlay, videoBuffering, videoError,
-    setYouTubeMount, seek, progress, setPlayerPage, playerPage, toast } = usePlayer();
+    youtubeEngine, seek, progress, setPlayerPage, playerPage, toast } = usePlayer();
   const containerRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -268,10 +268,6 @@ function YouTubeVideoPlayer() {
     const all = currentSong.videoChoices ?? [];
     return currentVideoChoice && !all.some((choice) => choice.id === currentVideoChoice.id) ? [currentVideoChoice, ...all] : all;
   }, [currentSong.videoChoices, currentVideoChoice]);
-  useEffect(() => {
-    setYouTubeMount(surfaceRef.current);
-    return () => setYouTubeMount(null);
-  }, [setYouTubeMount]);
   const revealControls = useCallback(() => {
     setControlsVisible(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -295,7 +291,7 @@ function YouTubeVideoPlayer() {
   };
   return <div className={`video-player youtube-video-player ${controlsVisible ? "controls-visible" : "controls-hidden"}`} ref={containerRef} onPointerMove={revealControls} onFocusCapture={revealControls}>
     <div className="video-canvas youtube-video-canvas">
-      <div ref={surfaceRef} className="youtube-video-mount" aria-label={`${currentSong.title} audio and video player`} />
+      <div ref={surfaceRef} className="youtube-video-mount" aria-label={`${currentSong.title} audio and video player`}>{youtubeEngine}</div>
       <div className="youtube-video-gesture-layer" onClick={() => {
         if (clickTimer.current) clearTimeout(clickTimer.current);
         clickTimer.current = setTimeout(() => { clickTimer.current = null; togglePlay(); }, 220);
@@ -351,22 +347,29 @@ const playerPages = [
 
 export function FullPlayer() {
   const { expanded, closePlayer, currentSong, playerPage, setPlayerPage, backgroundStyle, setStudioOpen, playerStyle, progress, mediaError } = usePlayer();
-  return <AnimatePresence>{expanded && <motion.div
+  const youtubeVideoVisible = currentSong.mediaKind === "youtube" && (playerPage === "video" || (playerPage === "cover" && playerStyle === "video"));
+  // Keep the shell and YouTube view alive off-screen. Unmounting or reparenting
+  // an official iframe reloads its browsing context and resets real playback.
+  return <motion.div
     className={`full-player noct-full-player player-style--${playerStyle} bg--${backgroundStyle}`}
-    style={{ "--player-accent": currentSong.accent } as React.CSSProperties}
-    initial={{ y: "100%", borderRadius: 28 }} animate={{ y: 0, borderRadius: 0 }} exit={{ y: "100%", borderRadius: 28 }}
+    style={{ "--player-accent": currentSong.accent, pointerEvents: expanded ? "auto" : "none" } as React.CSSProperties}
+    initial={{ y: "100%", borderRadius: 28 }} animate={{ y: expanded ? 0 : "100%", borderRadius: expanded ? 0 : 28 }}
     transition={{ type: "spring", damping: 30, stiffness: 260 }}
+    aria-hidden={!expanded} inert={!expanded} data-expanded={expanded ? "true" : "false"}
   >
     <div className="full-player-background" aria-hidden="true"><Artwork variant={currentSong.cover} src={currentSong.artworkUrl} title="" /><div /></div>
     <header className="noct-player-header"><div className="noct-player-header-leading"><IconButton label="Close player" onClick={closePlayer}><ChevronDown size={24} /></IconButton><div><span>FROM YOUR LIBRARY</span><strong>{currentSong.album}</strong></div></div>
-      <nav className="noct-player-tabs" aria-label="Player views">{playerPages.map(({ id, label, icon: Icon }) => <button key={id} className={playerPage === id ? "is-active" : ""} aria-current={playerPage === id ? "page" : undefined} onClick={() => setPlayerPage(id)}><Icon size={15} /><span>{label}</span></button>)}</nav>
+      <nav className="noct-player-tabs" aria-label="Player views">{playerPages.map(({ id, label, icon: Icon }) => <button key={id} aria-label={label} className={playerPage === id ? "is-active" : ""} aria-current={playerPage === id ? "page" : undefined} onClick={() => setPlayerPage(id)}><Icon size={15} /><span>{label}</span></button>)}</nav>
       <IconButton label="Open player styles" onClick={() => setStudioOpen(true)}><Settings2 size={20} /></IconButton>
     </header>
     {mediaError && <div className="full-player-media-error" role="alert">{mediaError} Choose another track or retry.</div>}
-    <div className="noct-player-stage"><AnimatePresence mode="wait"><motion.div className="noct-player-page" key={`${playerPage}-${playerStyle}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .22 }}>
-      {playerPage === "cover" && <ActivePlayerStyle />}{playerPage === "lyrics" && <RealLyricsPanel />}{playerPage === "video" && <VideoPlayer />}{playerPage === "comments" && <ListenerComments />}{playerPage === "queue" && <QueuePanel />}{playerPage === "similar" && <SimilarPanel />}
-    </motion.div></AnimatePresence></div>
+    <div className="noct-player-stage">
+      <div className="noct-player-page youtube-persistent-page" hidden={!youtubeVideoVisible}>{currentSong.mediaKind === "youtube" && <YouTubeVideoPlayer />}</div>
+      <AnimatePresence mode="wait">{!youtubeVideoVisible && <motion.div className="noct-player-page" key={`${playerPage}-${playerStyle}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .22 }}>
+        {playerPage === "cover" && <ActivePlayerStyle />}{playerPage === "lyrics" && <RealLyricsPanel />}{playerPage === "video" && currentSong.mediaKind !== "youtube" && <VideoPlayer />}{playerPage === "comments" && <ListenerComments />}{playerPage === "queue" && <QueuePanel />}{playerPage === "similar" && <SimilarPanel />}
+      </motion.div>}</AnimatePresence>
+    </div>
     <div className="player-global-progress" style={{ transform: `scaleX(${progress / Math.max(1, currentSong.duration)})` }} />
     <StyleStudio /><PlayerEditor />
-  </motion.div>}</AnimatePresence>;
+  </motion.div>;
 }

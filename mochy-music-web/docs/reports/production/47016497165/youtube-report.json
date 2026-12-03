@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-03T02:04:33.896Z",
+  "base": "https://mochy-music.vercel.app",
+  "query": "Never Gonna Give You Up Rick Astley",
+  "buildRevision": "70d2e360d0161848a2a1d3f18b11f2114bf2f127",
+  "results": [
+    {
+      "name": "deployed revision and embed security policy",
+      "status": "passed",
+      "detail": {
+        "buildRevision": "70d2e360d0161848a2a1d3f18b11f2114bf2f127",
+        "playback": "Official embedded player, one audio/video clock; opt-in search only; not used on Home; availability varies by upload"
+      }
+    },
+    {
+      "name": "real catalog recording identity, matched choices, and exact artwork",
+      "status": "passed",
+      "detail": {
+        "song": {
+          "id": "youtube:dQw4w9WgXcQ",
+          "title": "Never Gonna Give You Up",
+          "artist": "Rick Astley",
+          "duration": 214
+        },
+        "choices": [
+          {
+            "id": "dQw4w9WgXcQ",
+            "title": "Never Gonna Give You Up",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          },
+          {
+            "id": "RrESvSRNpeo",
+            "title": "Never Gonna Give You Up (7'' Mix)",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          }
+        ],
+        "artwork": {
+          "available": true,
+          "upstreamStatus": 206,
+          "contentType": "image/jpeg",
+          "contentRange": "bytes 0-0/19147",
+          "contentLength": "1"
+        }
+      }
+    },
+    {
+      "name": "real YouTube audio/picture, pause, seek, duration, and view continuity",
+      "status": "passed",
+      "detail": {
+        "playedVideoId": "dQw4w9WgXcQ",
+        "initial": {
+          "paused": false,
+          "time": 0.45142,
+          "duration": 213.061,
+          "ready": 4,
+          "muted": false,
+          "volume": 0.6431799482879725,
+          "rate": 1,
+          "videoWidth": 854,
+          "videoHeight": 480
+        },
+        "seekTarget": 20,
+        "after": {
+          "paused": false,
+          "time": 21.11957,
+          "duration": 213.061,
+          "ready": 4,
+          "muted": false,
+          "volume": 0.6431799482879725,
+          "rate": 1,
+          "videoWidth": 1280,
+          "videoHeight": 720
+        },
+        "matchedVersionCount": 2,
+        "nativeDecksPaused": true,
+        "extractionRequests": 0
+      }
+    },
+    {
+      "name": "hosted mobile bounds, visible correction picker, and reduced motion",
+      "status": "passed",
+      "detail": {
+        "bounds": {
+          "left": 15,
+          "right": 375,
+          "viewport": 390,
+          "bodyWidth": 390
+        },
+        "transition": "1e-06s",
+        "pickerVisible": true,
+        "playbackContinued": true
+      }
+    },
+    {
+      "name": "no hosted application or CSP errors",
+      "status": "passed",
+      "detail": {
+        "browserErrors": 0,
+        "extractionRequests": 0
+      }
+    }
+  ],
+  "warnings": [],
+  "cleanupErrors": [],
+  "passed": 5,
+  "failed": 0,
+  "playedVideoId": "dQw4w9WgXcQ"
+}

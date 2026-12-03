@@ -65,4 +65,24 @@ Target reviewed: this repository's Next.js application, starting after source-or
 - TypeScript: **passed**. ESLint: **passed with zero warnings**. Next.js optimized production build: **passed**.
 - Recording/artwork/timing fixtures: **passed**. Existing YouTube/Deezer provider tests: **passed**. Lyric parser tests: **passed**.
 - API production-build regression suite: **19/19 passed**. Browser suite: **20/20 passed**, including real bundled audio/native video, imports, persistence, deterministic one-clock YouTube transport/version/error cases, per-upload lyric offsets, and 390 px bounds. Playback transitions: **3/3 passed**.
-- Deterministic iframe fixtures are not treated as provider evidence. `scripts/test-youtube-hosted.mjs` separately checks real hosted metadata/artwork and the cross-origin YouTube media element for audible playback, decoded picture, pause, seek, duration, view continuity, mobile layout, and reduced motion. Hosted results are appended after deploying the exact revision.
+- Deterministic iframe fixtures are not treated as provider evidence. `scripts/test-youtube-hosted.mjs` separately checks real hosted metadata/artwork and the cross-origin YouTube media element for audible playback, decoded picture, pause, seek, duration, view continuity, mobile layout, and reduced motion. The completed hosted results are recorded below.
+
+### Hosted production acceptance — passed
+
+- **Source:** `70d2e360d0161848a2a1d3f18b11f2114bf2f127`.
+- **Deployment:** `dpl_n3xUKzzFa7s6hwnH45qSfGj8Gewh`, confirmed **READY** and **PROMOTED** at `https://mochy-music.vercel.app`.
+- **Workflow:** [run 47016497165](https://github.com/Adarshukumar/session/actions/runs/47016497165), completed successfully. Static, provider, recording, lyric, dependable-source, and real-YouTube steps all passed.
+- **Dependable hosted sources:** **11/11 checks passed**. All **60/60 Home tracks** returned playable bytes (21 full tracks and 39 previews); Audius, Deezer, and Apple start/middle/end range checks returned exact 206 responses. Test imports and temporary playback/history state were cleaned up without errors.
+- **Real YouTube:** **5/5 checks passed** against the actual cross-origin media element, not a fixture. The catalog returned Rick Astley's `dQw4w9WgXcQ` with two matched version choices and valid JPEG artwork. The primary upload played unmuted at nonzero volume with a 213.061-second clock and decoded 854×480 picture. Pause froze the clock, seeking to 20 seconds worked, playback resumed, and the later decoded picture was 1280×720.
+- The same iframe element and content frame survived Now Playing → Video → Now Playing → Video. Both native audio decks stayed paused, no server-side YouTube extraction request occurred, and no application/CSP errors were reported.
+- At a 390 px viewport, the video canvas remained within x=15…375, the correction picker stayed visible, reduced-motion transition duration computed to effectively zero, and playback continued. There were no cleanup errors.
+
+Real-browser acceptance exposed an iframe lifecycle defect that deterministic fixtures could not reproduce: moving an iframe to another DOM parent reloads its browsing context. The final implementation keeps the full-player shell and YouTube Video view alive off-screen and never reparents the iframe. It also prevents hidden horizontal scroll offsets with `overflow: clip` and gives icon-only mobile tabs explicit accessible names.
+
+Evidence is committed under `docs/reports/production/47016497165/`: `report.json`, `youtube-report.json`, `youtube-desktop.png`, and `youtube-mobile.png`, plus the hosted smoke screenshots.
+
+### Remaining provider boundaries
+
+- Only the primary real upload was required to play in the hosted run; the second choice was identity-checked, while manual version switching is covered deterministically. Embedding rights and availability can still vary by upload, region, rights holder, browser, or subsequent provider changes.
+- YouTube remains opt-in in Search and is not a Home default. Earlier hosted attempts observed transient Deezer 403 and Audius 503 responses, so the workflow always executes and publishes both suites independently but still requires both to pass before reporting success.
+- Cross-origin YouTube audio cannot enter Adu's Web Audio graph. EQ, effects, analyser data, and native-deck crossfade remain native-source features; the official YouTube player owns its own audio, picture, clock, and seeking.

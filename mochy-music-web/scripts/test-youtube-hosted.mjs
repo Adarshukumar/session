@@ -59,7 +59,7 @@ async function findYouTubeFrame(ids) {
   while (Date.now() < deadline) {
     const frame = page.frames().find((candidate) => ids.some((id) => candidate.url().includes(`/embed/${id}`)) && !candidate.isDetached());
     if (frame) {
-      await frame.waitForSelector("video", { timeout: 45_000 });
+      await frame.waitForSelector("video", { state: "attached", timeout: 45_000 });
       return frame;
     }
     await sleep(250);

@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-03T01:16:49.544Z",
+  "base": "https://mochy-music.vercel.app",
+  "query": "Never Gonna Give You Up Rick Astley",
+  "buildRevision": "f2541e056940d26a0a1544d81b8fbec4e2223103",
+  "results": [
+    {
+      "name": "deployed revision and embed security policy",
+      "status": "passed",
+      "detail": {
+        "buildRevision": "f2541e056940d26a0a1544d81b8fbec4e2223103",
+        "playback": "Official embedded player, one audio/video clock; opt-in search only; not used on Home; availability varies by upload"
+      }
+    },
+    {
+      "name": "real catalog recording identity, matched choices, and exact artwork",
+      "status": "passed",
+      "detail": {
+        "song": {
+          "id": "youtube:dQw4w9WgXcQ",
+          "title": "Never Gonna Give You Up",
+          "artist": "Rick Astley",
+          "duration": 214
+        },
+        "choices": [
+          {
+            "id": "dQw4w9WgXcQ",
+            "title": "Never Gonna Give You Up",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          },
+          {
+            "id": "RrESvSRNpeo",
+            "title": "Never Gonna Give You Up (7'' Mix)",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          }
+        ],
+        "artwork": {
+          "available": true,
+          "upstreamStatus": 206,
+          "contentType": "image/jpeg",
+          "contentRange": "bytes 0-0/19147",
+          "contentLength": "1"
+        }
+      }
+    },
+    {
+      "name": "real YouTube audio/picture, pause, seek, duration, and view continuity",
+      "status": "failed",
+      "error": "frame.waitForFunction: Frame was detached"
+    },
+    {
+      "name": "hosted mobile bounds, visible correction picker, and reduced motion",
+      "status": "failed",
+      "error": "The original YouTube frame detached during playback"
+    },
+    {
+      "name": "no hosted application or CSP errors",
+      "status": "failed",
+      "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   'console: Permissions policy violation: compute-pressure is not allowed in this document.'\n+ ]\n- []\n"
+    }
+  ],
+  "warnings": [],
+  "cleanupErrors": [],
+  "passed": 2,
+  "failed": 3,
+  "playedVideoId": "dQw4w9WgXcQ"
+}

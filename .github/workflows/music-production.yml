@@ -43,11 +43,15 @@ jobs:
           BASE_URL: ${{ inputs.base_url || 'https://mochy-music.vercel.app' }}
           EXPECTED_BUILD_REVISION: ${{ github.sha }}
       - name: Test public Vercel UI, APIs, imports, and playback
+        id: dependable
+        continue-on-error: true
         run: node scripts/test-vercel-smoke.mjs
         env:
           BASE_URL: ${{ inputs.base_url || 'https://mochy-music.vercel.app' }}
           PLAYWRIGHT_CHROMIUM: "1"
       - name: Test the real hosted YouTube player and recording clock
+        id: youtube
+        if: always()
         run: npm run test:youtube:hosted
         env:
           BASE_URL: ${{ inputs.base_url || 'https://mochy-music.vercel.app' }}
@@ -128,3 +132,8 @@ jobs:
           git fetch origin "${GITHUB_REF_NAME}"
           git rebase "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: Require both independent hosted suites to pass
+        if: always()
+        run: |
+          echo "Dependable sources: ${{ steps.dependable.outcome }}; YouTube: ${{ steps.youtube.outcome }}"
+          if [ "${{ steps.dependable.outcome }}" != "success" ] || [ "${{ steps.youtube.outcome }}" != "success" ]; then exit 1; fi

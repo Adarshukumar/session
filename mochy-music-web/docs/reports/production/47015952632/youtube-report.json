@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-03T02:00:57.430Z",
+  "base": "https://mochy-music.vercel.app",
+  "query": "Never Gonna Give You Up Rick Astley",
+  "buildRevision": "8450e1a3636c6071f62eec8d9261341db3f6be60",
+  "results": [
+    {
+      "name": "deployed revision and embed security policy",
+      "status": "passed",
+      "detail": {
+        "buildRevision": "8450e1a3636c6071f62eec8d9261341db3f6be60",
+        "playback": "Official embedded player, one audio/video clock; opt-in search only; not used on Home; availability varies by upload"
+      }
+    },
+    {
+      "name": "real catalog recording identity, matched choices, and exact artwork",
+      "status": "passed",
+      "detail": {
+        "song": {
+          "id": "youtube:dQw4w9WgXcQ",
+          "title": "Never Gonna Give You Up",
+          "artist": "Rick Astley",
+          "duration": 214
+        },
+        "choices": [
+          {
+            "id": "dQw4w9WgXcQ",
+            "title": "Never Gonna Give You Up",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          },
+          {
+            "id": "RrESvSRNpeo",
+            "title": "Never Gonna Give You Up (7'' Mix)",
+            "artist": "Rick Astley",
+            "duration": 214,
+            "official": true
+          }
+        ],
+        "artwork": {
+          "available": true,
+          "upstreamStatus": 206,
+          "contentType": "image/jpeg",
+          "contentRange": "bytes 0-0/19147",
+          "contentLength": "1"
+        }
+      }
+    },
+    {
+      "name": "real YouTube audio/picture, pause, seek, duration, and view continuity",
+      "status": "failed",
+      "error": "locator.getAttribute: Error: strict mode violation: getByRole('slider', { name: 'Song position', exact: true }) resolved to 2 elements:\n    1) <input min=\"0\" step=\"1\" type=\"range\" max=\"213.061\" aria-label=\"Song position\" value=\"1.0532809256134033\"/> aka getByRole('slider', { name: 'Song position' }).first()\n    2) <input min=\"0\" step=\"1\" type=\"range\" max=\"213.061\" aria-label=\"Song position\" value=\"1.0532809256134033\"/> aka getByRole('slider', { name: 'Song position' }).nth(1)\n\nCall log:\n  - waiting for getByRole('slider', { name: 'Song position', exact: true })\n"
+    },
+    {
+      "name": "hosted mobile bounds, visible correction picker, and reduced motion",
+      "status": "passed",
+      "detail": {
+        "bounds": {
+          "left": 15,
+          "right": 375,
+          "viewport": 390,
+          "bodyWidth": 390
+        },
+        "transition": "1e-06s",
+        "pickerVisible": true,
+        "playbackContinued": true
+      }
+    },
+    {
+      "name": "no hosted application or CSP errors",
+      "status": "passed",
+      "detail": {
+        "browserErrors": 0,
+        "extractionRequests": 0
+      }
+    }
+  ],
+  "warnings": [],
+  "cleanupErrors": [],
+  "passed": 4,
+  "failed": 1,
+  "playedVideoId": "dQw4w9WgXcQ"
+}

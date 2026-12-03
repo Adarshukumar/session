@@ -137,11 +137,11 @@ try {
     await youtubeFrame.waitForFunction(() => {
       const video = document.querySelector("video");
       return video && !video.paused && video.currentTime > 0.4 && video.readyState >= 2 && video.duration > 30;
-    }, undefined, { timeout: 60_000 }).catch(async (error) => {
+    }, undefined, { polling: 100, timeout: 60_000 }).catch(async (error) => {
       const message = (await page.locator(".player-bar-error, .full-player-media-error").allTextContents()).join(" ");
       if (/autoplay was blocked/i.test(message)) {
         await page.locator(".noct-player-dock").getByRole("button", { name: "Play", exact: true }).click();
-        await youtubeFrame.waitForFunction(() => { const video = document.querySelector("video"); return video && !video.paused && video.currentTime > 0.2 && video.readyState >= 2; }, undefined, { timeout: 30_000 });
+        await youtubeFrame.waitForFunction(() => { const video = document.querySelector("video"); return video && !video.paused && video.currentTime > 0.2 && video.readyState >= 2; }, undefined, { polling: 100, timeout: 30_000 });
         return;
       }
       throw new Error(`${error.message}; mediaError=${message}; video=${JSON.stringify(await videoState().catch(() => null))}`);
@@ -163,20 +163,20 @@ try {
 
     await page.locator(".youtube-video-player").hover({ position: { x: 30, y: 180 } });
     await page.locator(".video-controls").getByRole("button", { name: "Pause", exact: true }).click();
-    await youtubeFrame.waitForFunction(() => document.querySelector("video")?.paused, undefined, { timeout: 15_000 });
+    await youtubeFrame.waitForFunction(() => document.querySelector("video")?.paused, undefined, { polling: 100, timeout: 15_000 });
     const pausedAt = (await videoState()).time;
     await sleep(650);
     assert.ok(Math.abs((await videoState()).time - pausedAt) < 0.15, "Pause did not freeze the real media clock");
     const seekTarget = Math.min(20, Math.max(1, initial.duration / 4));
     await setRange(page.getByRole("slider", { name: "Song position", exact: true }), seekTarget);
-    await youtubeFrame.waitForFunction((time) => Math.abs((document.querySelector("video")?.currentTime ?? -100) - time) < 0.8, seekTarget, { timeout: 20_000 });
+    await youtubeFrame.waitForFunction((time) => Math.abs((document.querySelector("video")?.currentTime ?? -100) - time) < 0.8, seekTarget, { polling: 100, timeout: 20_000 });
     await page.locator(".youtube-video-player").hover({ position: { x: 30, y: 180 } });
     await page.locator(".video-controls").getByRole("button", { name: "Play", exact: true }).click();
-    await youtubeFrame.waitForFunction((time) => { const video = document.querySelector("video"); return video && !video.paused && video.currentTime > time + 0.25; }, seekTarget, { timeout: 30_000 });
+    await youtubeFrame.waitForFunction((time) => { const video = document.querySelector("video"); return video && !video.paused && video.currentTime > time + 0.25; }, seekTarget, { polling: 100, timeout: 30_000 });
     await page.locator(".noct-player-tabs").getByRole("button", { name: "Now Playing", exact: true }).click();
     await page.locator(".youtube-engine-home iframe").waitFor({ timeout: 15_000 });
     const beforeView = (await videoState()).time;
-    await youtubeFrame.waitForFunction((time) => (document.querySelector("video")?.currentTime ?? 0) > time + 0.2, beforeView, { timeout: 15_000 });
+    await youtubeFrame.waitForFunction((time) => (document.querySelector("video")?.currentTime ?? 0) > time + 0.2, beforeView, { polling: 100, timeout: 15_000 });
     await page.locator(".noct-player-tabs").getByRole("button", { name: "Video", exact: true }).click();
     await page.locator(".youtube-video-mount iframe").waitFor({ timeout: 15_000 });
     assert.equal(await page.evaluate(() => window.__aduHostedIframe === document.querySelector(".youtube-video-mount iframe")), true, "View switching replaced the iframe element");

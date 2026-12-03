@@ -230,3 +230,27 @@
   .video-pane-controls span { display: none; }
   .video-error { bottom: 65px; }
 }
+
+/* The same YouTube iframe is moved here from the provider; it is never remounted
+   when listeners change views, so audio and picture keep one continuous clock. */
+.youtube-engine-host { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; overflow: hidden; opacity: .001; pointer-events: none; z-index: -1; }
+.youtube-engine-home, .youtube-video-mount, .youtube-video-mount iframe { width: 100%; height: 100%; border: 0; }
+.youtube-video-mount { position: absolute; inset: 0; z-index: 1; background: #000; }
+.youtube-video-mount iframe { display: block; }
+.youtube-video-gesture-layer { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+.youtube-video-utilities { max-width: min(720px, calc(100% - 24px)); }
+.video-version-select { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.video-version-select > span { color: #b7b7bc; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; }
+.video-version-select select { max-width: min(410px, 46vw); }
+.youtube-version-detail { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 9px 4px 0; color: #a7a7ad; font-size: 11px; }
+.youtube-version-detail > span { min-width: 0; display: flex; gap: 8px; align-items: baseline; }
+.youtube-version-detail strong, .youtube-version-detail small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.youtube-version-detail strong { color: #e8e8ea; font-weight: 500; }
+.youtube-version-detail a { flex: none; color: #dddde2; text-decoration: none; }
+.youtube-version-detail a:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+  .youtube-version-detail { align-items: flex-start; font-size: 10px; }
+  .youtube-version-detail > span { flex-direction: column; gap: 2px; }
+  .video-version-select > span { display: none; }
+  .video-version-select select { max-width: 52vw; }
+}

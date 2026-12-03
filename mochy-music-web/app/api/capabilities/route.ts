@@ -9,7 +9,7 @@ export async function GET() {
       rangeStreaming: true, downloads: true, webAudio: true, mediaSession: true,
     },
     catalog: {
-      youtubeMusic: { configured: true, default: false, playback: "experimental opt-in search only; not used on Home", source: "YouTube Music / InnerTube catalog with same-origin media resolution", video: true, albums: true, accountFeatures: false },
+      youtubeMusic: { configured: true, default: false, playback: "Official embedded player, one audio/video clock; opt-in search only; not used on Home; availability varies by upload", source: "YouTube Music / InnerTube catalog and official YouTube IFrame API", video: true, albums: true, accountFeatures: false },
       audius: { configured: true, default: true, playback: "full", source: "Open Audio Protocol tracks marked streamable by Audius" },
       deezer: { configured: true, default: true, playback: "preview", durationSeconds: 30, source: "Deezer public track API previews" },
       apple: { configured: true, default: true, playback: "preview", durationSeconds: 30, source: "Official iTunes Search API previews" },

@@ -484,3 +484,26 @@
   .noct-now-copy .transport { margin-top: 13px; }
   .noct-now-shortcuts { margin-top: 13px; }
 }
+
+.lyric-timing-control { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0 12px; border-bottom: 1px solid #ffffff0c; }
+.lyric-timing-control > span { display: flex; flex-direction: column; gap: 2px; }
+.lyric-timing-control strong { color: #cfcfd4; font-size: 10px; font-weight: 550; }
+.lyric-timing-control small { color: #707077; font-size: 9px; }
+.lyric-timing-control > div { display: flex; align-items: center; gap: 5px; }
+.lyric-timing-control button { min-width: 29px; height: 29px; padding: 0 8px; border: 1px solid #ffffff12; border-radius: 8px; background: #ffffff08; color: #dddde2; }
+.lyric-timing-control button:hover:not(:disabled) { background: #ffffff12; }
+.lyric-timing-control button:disabled { opacity: .35; }
+.lyric-timing-control output { min-width: 46px; color: #aaaab2; font-size: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.lyric-timing-control .lyric-timing-reset { font-size: 9px; }
+@media (max-width: 700px) {
+  .lyric-timing-control { align-items: flex-start; }
+  .lyric-timing-control small { max-width: 150px; line-height: 1.4; }
+  .lyric-timing-control .lyric-timing-reset { display: none; }
+}
+
+/* Keep page transitions and the embedded recording picker inside narrow viewports. */
+.noct-full-player .noct-player-stage, .noct-full-player .noct-player-page,
+.noct-full-player .video-player { width: 100%; max-width: 100%; min-width: 0; }
+@media (max-width: 820px) {
+  .noct-full-player .youtube-video-player .video-utility-controls select { display: block; }
+}

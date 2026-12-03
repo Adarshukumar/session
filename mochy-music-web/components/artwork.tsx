@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { CoverVariant } from "@/lib/data";
+import { cleanedArtworkCache, cleanArtworkBars } from "@/lib/client/artwork-cleanup";
 
 type Props = {
   variant: CoverVariant;
@@ -34,13 +35,21 @@ export function Artwork({ variant, title = "Album artwork", className = "", roun
   const uid = useId().replaceAll(":", "");
   const [dark, mid, light] = palettes[variant];
   const [failedSrc, setFailedSrc] = useState<string>();
+  const [cleaned, setCleaned] = useState<{ source: string; result: string } | null>(null);
+  useEffect(() => {
+    if (!src || cleanedArtworkCache(src)) return;
+    let active = true;
+    void cleanArtworkBars(src).then((result) => { if (active && result !== src) setCleaned({ source: src, result }); });
+    return () => { active = false; };
+  }, [src]);
 
   if (src && failedSrc === src) return <Artwork variant="static" title="Artwork unavailable" className={className} rounded={rounded} />;
   if (src) {
+    const displaySrc = cleaned?.source === src ? cleaned.result : cleanedArtworkCache(src) ?? src;
     return <div className={`artwork ${rounded ? "artwork--rounded" : ""} ${className}`}>
-      {/* Provider artwork is displayed directly; audio always uses the same-origin streaming API. */}
+      {/* Cleanup only removes verified video bars. Failure always retains this exact recording's original artwork. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={title} loading="lazy" referrerPolicy="no-referrer" draggable={false} onError={() => setFailedSrc(src)} />
+      <img src={displaySrc} alt={title} loading="lazy" referrerPolicy="no-referrer" draggable={false} onError={() => { if (displaySrc !== src) setCleaned({ source: src, result: src }); else setFailedSrc(src); }} />
     </div>;
   }
 

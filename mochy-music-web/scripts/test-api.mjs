@@ -18,7 +18,10 @@ await check("state and security headers", async () => {
   const { response, body } = await json("/api/state");
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  const csp = response.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /script-src[^;]*https:\/\/www\.youtube\.com/);
+  assert.match(csp, /frame-src[^;]*https:\/\/www\.youtube-nocookie\.com/);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.ok(Array.isArray(body.importedSongs));
   originalFavorite = body.favorites.includes("mochy-ambient-1");

@@ -15,6 +15,7 @@ page.on("console", (message) => { if (message.type() === "error" && !message.tex
 await mkdir("docs/reports/nocturne", { recursive: true });
 
 async function check(name, operation) {
+  if (process.env.TEST_FILTER && !name.includes(process.env.TEST_FILTER)) return;
   try { await operation(); results.push({ name, status: "passed" }); console.log(`PASS ${name}`); }
   catch (error) {
     const diagnostic = await page.locator("body").innerText().catch(() => "Unable to read body");
@@ -207,7 +208,7 @@ await check("grouped search, dynamic album, unavailable track and artist cache",
   await page.locator(".noct-search-results-body").waitFor({ timeout: 30000 });
   await page.locator(".noct-search-albums .noct-album-card").filter({ hasText: "Fixture Album" }).waitFor({ timeout: 30000 });
   await shot("search-desktop", true);
-  await page.getByRole("button", { name: "Audius", exact: true }).click();
+  await page.getByRole("button", { name: "Audius full tracks", exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll(".noct-search-track-list .song-row").length === 1);
   await page.locator(".noct-search-track-list").getByText("Open Fixture", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Play all 1 result", exact: true }).click();
@@ -227,34 +228,132 @@ await check("grouped search, dynamic album, unavailable track and artist cache",
   if (await page.locator(".noct-artist-tracks .song-row").count() !== 2) throw new Error("Artist cache did not retain real search results");
 });
 
-await check("YouTube video results route real audio and synchronized visual media", async () => {
+await check("YouTube uses one stable embedded clock for sound, picture, seeking, and versions", async () => {
+  const primary = { id: "dQw4w9WgXcQ", title: "Official Fixture Video", artist: "Fixture Artist", duration: 48, externalUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", official: true };
+  const alternate = { id: "eQw4w9WgXcR", title: "Official Fixture Video (Alternate Upload)", artist: "Fixture Artist", duration: 52, externalUrl: "https://www.youtube.com/watch?v=eQw4w9WgXcR", official: true };
   const videoSong = fixtureSong("youtube:dQw4w9WgXcQ", {
-    title: "Official Fixture Video", mediaKind: "youtube", playbackType: "full", duration: 48,
+    title: primary.title, mediaKind: "youtube", playbackType: "full", duration: 48,
     originalDuration: 48, collectionId: "youtube", sourceLabel: "YouTube Music · official video",
-    audioUrl: "/api/music/stream/youtube/dQw4w9WgXcQ",
-    videoUrl: "/api/music/stream/youtube/dQw4w9WgXcQ?kind=video&quality=720",
-    artworkUrl: undefined,
+    audioUrl: "/api/music/stream/youtube/dQw4w9WgXcQ", videoUrl: primary.externalUrl,
+    artworkUrl: undefined, videoChoices: [primary, alternate],
   });
   await page.unroute("**/api/music/search?**");
   await page.route("**/api/music/search?**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ query: "Official Fixture", songs: new URL(route.request().url()).searchParams.get("scope") === "videos" ? [videoSong] : [], warnings: [] }) }));
-  await page.route("**/api/music/stream/youtube/**", async (route) => {
-    const media = route.request().url().includes("kind=video") ? "visual-1-720.webm" : "ambient-1.mp3";
-    const response = await route.fetch({ url: `${base}/api/media/${media}` });
-    await route.fulfill({ response });
-  });
   await page.goto(`${base}/search`, { waitUntil: "domcontentloaded" });
+  await page.addInitScript(() => {
+    const players = [];
+    window.__fixtureYouTubePlayers = players;
+    class FixturePlayer {
+      constructor(frame, options) {
+        this.frame = frame; this.options = options; this.time = 0; this.state = -1; this.rate = 1; this.volume = 72;
+        this.duration = frame.src.includes("eQw4w9WgXcR") ? 52 : 48;
+        players.push(this);
+        this.timer = setInterval(() => {
+          if (this.state !== 1) return;
+          this.time = Math.min(this.duration, this.time + 0.005 * this.rate);
+          if (this.time >= this.duration) this.changeState(0);
+        }, 50);
+        setTimeout(() => { this.ready = true; options.events.onReady?.({ target: this }); }, 20);
+      }
+      changeState(state) { this.state = state; this.options.events.onStateChange?.({ data: state, target: this }); }
+      playVideo() { this.changeState(1); }
+      pauseVideo() { this.changeState(2); }
+      seekTo(time) { this.time = Math.max(0, Math.min(this.duration, time)); }
+      getCurrentTime() { return this.time; }
+      getDuration() { return this.duration; }
+      getIframe() { return this.frame; }
+      setVolume(value) { this.volume = value; }
+      setPlaybackRate(value) { this.rate = value; }
+      mute() { this.volume = 0; }
+      unMute() { if (!this.volume) this.volume = 72; }
+      destroy() { clearInterval(this.timer); this.frame.remove(); }
+    }
+    window.YT = { Player: FixturePlayer };
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("textbox", { name: "Search music" }).fill("Official Fixture");
-  await page.getByRole("button", { name: "Videos", exact: true }).click();
+  await page.getByRole("button", { name: "Music videos", exact: true }).click();
   await page.locator(".noct-search-track-list").getByText("Official Fixture Video", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Play all 1 result", exact: true }).click();
-  await page.waitForFunction(() => { const media = document.querySelector("audio[data-active='true']"); return media?.currentSrc.includes("/api/music/stream/youtube/") && !media.paused; });
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.state === 1);
+  const nativeDecksPaused = await page.locator("audio").evaluateAll((decks) => decks.every((audio) => audio.paused));
+  if (!nativeDecksPaused) throw new Error("A second native audio clock is still playing underneath YouTube");
   await openPlayer("Video");
-  await page.locator(".video-surface").waitFor();
-  await page.waitForFunction(() => { const video = document.querySelector(".video-surface"); return video && video.currentSrc.includes("kind=video") && video.readyState >= 2 && !video.paused; });
-  await page.getByText("YOUTUBE MUSIC · OFFICIAL VIDEO", { exact: true }).waitFor();
+  await page.locator(".youtube-video-mount iframe").waitFor();
+  await page.locator(".youtube-video-mount iframe").evaluate((frame) => { frame.dataset.fixtureStable = "yes"; });
+  await page.getByText(/OFFICIAL VIDEO.*ONE PLAYER/).waitFor();
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.time > 0.35);
+  await page.locator(".video-controls").getByRole("button", { name: "Pause", exact: true }).click();
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.state === 2);
+  const pausedAt = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
+  await page.waitForTimeout(450);
+  const stillAt = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
+  if (Math.abs(stillAt - pausedAt) > 0.06) throw new Error(`Embedded pause drifted: ${pausedAt} -> ${stillAt}`);
+  await setRange(page.getByRole("slider", { name: "Song position", exact: true }), 24);
+  await page.waitForFunction(() => Math.abs(window.__fixtureYouTubePlayers[0].time - 24) < 0.15);
+  await page.locator(".video-controls").getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.state === 1);
+  await page.locator(".noct-player-tabs").getByRole("button", { name: "Now Playing", exact: true }).click();
+  await page.locator(".youtube-engine-home iframe").waitFor();
+  const timeBeforeView = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
+  await page.waitForTimeout(450);
+  const timeAfterView = await page.evaluate(() => window.__fixtureYouTubePlayers[0].time);
+  if (timeAfterView <= timeBeforeView) throw new Error("Changing player views stopped the single media clock");
+  await page.locator(".noct-player-tabs").getByRole("button", { name: "Video", exact: true }).click();
+  await page.locator(".youtube-video-mount iframe[data-fixture-stable='yes']").waitFor();
+  if (await page.evaluate(() => window.__fixtureYouTubePlayers.length) !== 1) throw new Error("Changing views remounted the YouTube player");
+  await page.getByRole("combobox", { name: "Video version", exact: true }).selectOption("eQw4w9WgXcR");
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers.length === 2 && window.__fixtureYouTubePlayers[1].state === 1 && window.__fixtureYouTubePlayers[1].duration === 52);
+  await page.getByText("Official Fixture Video (Alternate Upload)", { exact: true }).waitFor();
+  await shot("youtube-video-desktop");
+  await page.locator(".youtube-video-player").hover({ position: { x: 30, y: 180 } });
+  await page.locator(".video-controls").getByRole("button", { name: "Pause", exact: true }).click({ timeout: 4000 });
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[1]?.state === 2);
+  await page.route("**/api/music/lyrics?**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ provider: "LRCLib", trackName: "Official Fixture Video", artistName: "Fixture Artist", syncedLyrics: "[00:00.00] First fixture line\n[00:10.00] Second fixture line" }) }));
+  await page.locator(".noct-player-tabs").getByRole("button", { name: "Lyrics", exact: true }).click();
+  await page.getByRole("button", { name: "Show lyrics earlier", exact: true }).click();
+  await page.getByRole("status", { name: "Lyric offset" }).filter({ hasText: "+0.5s" }).waitFor().catch(async () => { await page.getByLabel("Lyric offset").filter({ hasText: "+0.5s" }).waitFor(); });
+  const alternateOffset = await page.evaluate(() => JSON.parse(localStorage.getItem("adu-lyric-offsets-v1") || "{}")["youtube:dQw4w9WgXcQ::eQw4w9WgXcR"]);
+  if (alternateOffset !== 0.5) throw new Error(`Alternate upload offset was not persisted: ${alternateOffset}`);
+  await page.getByRole("button", { name: "Seek to Second fixture line", exact: true }).click();
+  await page.waitForFunction(() => Math.abs(window.__fixtureYouTubePlayers[1].time - 9.5) < 0.15);
+  await page.locator(".noct-player-tabs").getByRole("button", { name: "Video", exact: true }).click();
+  await page.getByRole("combobox", { name: "Video version", exact: true }).selectOption("dQw4w9WgXcQ");
+  await page.locator(".noct-player-tabs").getByRole("button", { name: "Lyrics", exact: true }).click();
+  await page.getByLabel("Lyric offset").filter({ hasText: "0.0s" }).waitFor();
+  await page.locator(".noct-player-tabs").getByRole("button", { name: "Video", exact: true }).click();
+  await page.getByRole("combobox", { name: "Video version", exact: true }).selectOption("eQw4w9WgXcR");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => {
+    const rect = document.querySelector(".youtube-video-canvas")?.getBoundingClientRect();
+    return rect && rect.left >= 0 && rect.right <= window.innerWidth + 1;
+  });
+  await page.getByRole("combobox", { name: "Video version", exact: true }).waitFor({ state: "visible" });
+  const widths = await page.evaluate(() => {
+    const rect = document.querySelector(".youtube-video-canvas")?.getBoundingClientRect();
+    return { body: document.body.scrollWidth, viewport: window.innerWidth, canvasLeft: rect?.left, canvasRight: rect?.right };
+  });
+  if (widths.body > widths.viewport) throw new Error(`YouTube mobile layout overflowed: ${JSON.stringify(widths)}`);
+  await shot("youtube-video-mobile");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await closePlayer();
 });
-
+await check("YouTube embed errors try only matched versions and stop at the bounded list", async () => {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.ready);
+  if (await page.evaluate(() => window.__fixtureYouTubePlayers[0].state) === 1) throw new Error("A restored paused YouTube song autoplayed");
+  await page.locator(".noct-player-dock").getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers[0]?.state === 1);
+  await page.evaluate(() => window.__fixtureYouTubePlayers[0].options.events.onError({ data: 150 }));
+  await page.waitForFunction(() => window.__fixtureYouTubePlayers.length === 2 && window.__fixtureYouTubePlayers[1].state === 1);
+  await openPlayer("Video");
+  await page.evaluate(() => window.__fixtureYouTubePlayers[1].options.events.onError({ data: 150 }));
+  await page.locator(".video-error").getByText(/rights holder disabled embedded playback for every matched version/).waitFor();
+  await page.waitForTimeout(650);
+  if (await page.evaluate(() => window.__fixtureYouTubePlayers.length) !== 2) throw new Error("Embed recovery looped beyond the matched version list");
+  await closePlayer();
+});
 await check("Cover Flow and grid render cached albums, keyboard selection and pointer drag", async () => {
   await page.goto(`${base}/library`, { waitUntil: "domcontentloaded" });
   await shot("library-desktop", true);

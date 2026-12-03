@@ -41,10 +41,10 @@ const video = new YTNodes.MusicResponsiveListItem({
 });
 const normalizedVideo = youtubeSong(video);
 assert.ok(normalizedVideo);
-assert.equal(normalizedVideo.videoUrl, "/api/music/stream/youtube/dQw4w9WgXcQ?kind=video&quality=720");
-assert.equal(getVideoUrl(normalizedVideo, 360), "/api/music/stream/youtube/dQw4w9WgXcQ?kind=video&quality=360");
+assert.equal(normalizedVideo.videoUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+assert.equal(getVideoUrl(normalizedVideo, 360), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
 assert.match(normalizedVideo.sourceLabel, /official video/);
-console.log("PASS official-video detection and quality-specific same-origin route");
+console.log("PASS official-video detection uses the provider release, not a server-extracted visual stream");
 video.flex_columns[0].title.runs[0].endpoint.payload.watchEndpointMusicSupportedConfigs.watchEndpointMusicConfig.musicVideoType = "MUSIC_VIDEO_TYPE_UGC";
 assert.equal(youtubeSong(video).sourceLabel, "YouTube Music · video");
 console.log("PASS user uploads are not mislabelled as official videos");

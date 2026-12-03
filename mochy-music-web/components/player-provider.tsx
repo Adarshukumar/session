@@ -2,10 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { MotionConfig } from "motion/react";
-import { getVideoUrl, songs, type CatalogResponse, type CatalogSection, type Song } from "@/lib/data";
+import { getVideoUrl, songs, type CatalogResponse, type CatalogSection, type Song, type VideoChoice } from "@/lib/data";
 import { defaultPreferences, preferencesSchema, type HistoryEntry, type LibraryState, type Playlist, type Preferences } from "@/lib/contracts";
 import { AudioEngine } from "@/lib/client/audio-engine";
 import { createLocalImport, listImportedMedia, removeImportedMedia, saveImportedMedia } from "@/lib/client/media-vault";
+import { YouTubeEngine, type YouTubeHandle } from "./youtube-engine";
 
 export type PlayerStyle = Preferences["playerStyle"];
 export type PlayerPage = "cover" | "lyrics" | "queue" | "video" | "comments" | "similar";
@@ -69,6 +70,9 @@ type PlayerContextValue = {
   videoFit: VideoFit;
   videoBuffering: boolean;
   videoError: string | null;
+  currentVideoChoice: VideoChoice | null;
+  selectVideoChoice: (choice: VideoChoice) => void;
+  setYouTubeMount: (node: HTMLElement | null) => void;
   videoRef: RefObject<HTMLVideoElement | null>;
   setVideoRef: (node: HTMLVideoElement | null) => void;
   analyser: () => AnalyserNode | null;
@@ -146,6 +150,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [videoBuffering, setVideoBuffering] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [autoQuality, setAutoQuality] = useState<360 | 720>(720);
+  const [youtubeChoice, setYoutubeChoice] = useState<VideoChoice | null>(null);
+  const [youtubeMount, setYouTubeMount] = useState<HTMLElement | null>(null);
+  const [youtubeRevision, setYoutubeRevision] = useState(0);
+  const youtubeRef = useRef<YouTubeHandle>(null);
+  const youtubeReadyRef = useRef(false);
+  const youtubeNeedsRetryRef = useRef(false);
+  const attemptedVideoIdsRef = useRef(new Set<string>());
+  const youtubePlayingRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const secondaryAudioRef = useRef<HTMLAudioElement>(null);
   const activeDeckRef = useRef<0 | 1>(0);
@@ -173,7 +185,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const preferenceRevisionRef = useRef(0);
   const queueRef = useRef(queue);
   const currentIdRef = useRef(currentId);
+  const progressRef = useRef(0);
   useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => { progressRef.current = progress; }, [progress]);
   useEffect(() => { currentIdRef.current = currentId; }, [currentId]);
 
   const getDeckAudio = useCallback((deck: 0 | 1) => deck === 0 ? audioRef.current : secondaryAudioRef.current, []);
@@ -201,6 +215,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [catalogSongs, importedSongs]);
   const findSong = useCallback((id: string) => allSongs.find((song) => song.id === id) ?? songs[0], [allSongs]);
   const baseSong = findSong(currentId);
+  const youtubeActive = baseSong.mediaKind === "youtube";
+  const fallbackVideoChoice = useMemo<VideoChoice | null>(() => youtubeActive ? baseSong.videoChoices?.[0] ?? {
+    id: baseSong.id.replace(/^youtube:/, ""), title: baseSong.title, artist: baseSong.artist,
+    duration: baseSong.originalDuration ?? baseSong.duration, artworkUrl: baseSong.artworkUrl,
+    externalUrl: baseSong.externalUrl ?? `https://www.youtube.com/watch?v=${baseSong.id.replace(/^youtube:/, "")}`,
+    official: baseSong.sourceLabel?.includes("official video") ?? false,
+  } : null, [baseSong, youtubeActive]);
+  const currentVideoChoice = youtubeActive ? youtubeChoice ?? fallbackVideoChoice : null;
+  const currentYoutubeId = currentVideoChoice?.id ?? "";
+  const getPosition = useCallback(() => {
+    if (youtubeActive) {
+      const position = youtubeRef.current?.currentTime();
+      return position ?? progressRef.current;
+    }
+    const position = getAudio()?.currentTime;
+    return typeof position === "number" && Number.isFinite(position) ? position : progressRef.current;
+  }, [getAudio, youtubeActive]);
   const currentSong = useMemo(() => ({ ...baseSong, duration: mediaDuration > 0 ? mediaDuration : baseSong.duration }), [baseSong, mediaDuration]);
   const volume = preferences.volume;
 
@@ -339,15 +370,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (audio) { audio.playbackRate = preferences.playbackRate; audio.preservesPitch = true; }
     });
     if (videoRef.current) videoRef.current.playbackRate = preferences.playbackRate;
+    youtubeRef.current?.setVolume(preferences.volume);
+    youtubeRef.current?.setPlaybackRate(preferences.playbackRate);
   }, [preferences]);
 
   const persistPlayback = useCallback((currentTime?: number) => {
     if (!ready) return;
-    const body = { playback: { queue: queueRef.current, currentSongId: currentIdRef.current, currentTime: currentTime ?? getAudio()?.currentTime ?? 0 } };
+    const body = { playback: { queue: queueRef.current, currentSongId: currentIdRef.current, currentTime: currentTime ?? getPosition() } };
     fetch("/api/state", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true })
       .then((response) => { if (!response.ok) throw new Error("Playback state was not saved"); setBackendReady(true); })
       .catch(() => { setBackendReady(false); setBackendError("Playback state could not be saved"); });
-  }, [getAudio, ready]);
+  }, [getPosition, ready]);
 
   const recordListening = useCallback((completed: boolean, keepClock = false) => {
     const songId = currentIdRef.current;
@@ -356,7 +389,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (lastListeningWallRef.current !== null) listenedSecondsRef.current = Math.min(43_200, listenedSecondsRef.current + Math.min(2.5, Math.max(0, (now - lastListeningWallRef.current) / 1000)));
     lastListeningWallRef.current = keepClock ? now : null;
     const session = playSessionRef.current;
-    const snapshot = { songId, position: getAudio()?.currentTime ?? 0, completed, listenedSeconds: Math.round(listenedSecondsRef.current * 10) / 10 };
+    const snapshot = { songId, position: getPosition(), completed, listenedSeconds: Math.round(listenedSecondsRef.current * 10) / 10 };
     historyQueueRef.current = historyQueueRef.current.then(async () => {
       try {
         const result = await requestJson<{ id: number; history: HistoryEntry[] }>("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...snapshot, id: historyIdsRef.current.get(session) }) });
@@ -366,7 +399,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setHistory(result.history);
       } catch { setBackendError("Listening history could not be saved"); }
     });
-  }, [getAudio]);
+  }, [getPosition]);
 
   const selectTrack = useCallback((id: string, autoplay: boolean, queueIds?: string[], completed = false) => {
     recordListening(completed);
@@ -389,6 +422,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setProgress(0);
     setMediaDuration(0);
     setPlayerPage("cover");
+    setYoutubeChoice(null);
+    youtubePlayingRef.current = false;
+    youtubeReadyRef.current = false;
+    youtubeNeedsRetryRef.current = false;
+    attemptedVideoIdsRef.current = new Set([id.replace(/^youtube:/, "")]);
   }, [cancelCrossfade, recordListening]);
 
   const getFollowingId = useCallback((automatic: boolean) => {
@@ -404,7 +442,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const beginCrossfade = useCallback((id: string, seconds: number) => {
-    if (crossfadeRef.current) return;
+    if (crossfadeRef.current || findSong(id).mediaKind === "youtube") return;
     recordListening(true);
     playSessionRef.current += 1;
     historyIdRef.current = null;
@@ -427,7 +465,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setMediaError(null);
     setVideoError(null);
     setPlayerPage("cover");
-  }, [recordListening]);
+    setYoutubeChoice(null);
+    youtubePlayingRef.current = false;
+    youtubeReadyRef.current = false;
+    youtubeNeedsRetryRef.current = false;
+    attemptedVideoIdsRef.current = new Set([id.replace(/^youtube:/, "")]);
+  }, [findSong, recordListening]);
 
   const next = useCallback(() => {
     const nextId = getFollowingId(false);
@@ -436,24 +479,41 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const seek = useCallback((value: number) => {
     const audio = getAudio();
-    const duration = audio?.duration || currentSong.duration;
+    const duration = youtubeActive ? currentSong.duration : audio?.duration || currentSong.duration;
     const safe = Math.max(0, Math.min(Number.isFinite(value) ? value : 0, duration));
-    if (audio && audio.readyState >= 1) audio.currentTime = safe;
+    if (youtubeActive) youtubeRef.current?.seek(safe);
+    else if (audio && audio.readyState >= 1) audio.currentTime = safe;
     pendingSeekRef.current = safe;
     setProgress(safe);
     persistPlayback(safe);
     if (crossfadeRef.current) cancelCrossfade();
-  }, [cancelCrossfade, currentSong.duration, getAudio, persistPlayback]);
+  }, [cancelCrossfade, currentSong.duration, getAudio, persistPlayback, youtubeActive]);
 
   const previous = useCallback(() => {
-    if ((getAudio()?.currentTime ?? progress) > 5) { seek(0); return; }
+    if (getPosition() > 5) { seek(0); return; }
     const activeQueue = queueRef.current;
     const index = activeQueue.indexOf(currentIdRef.current);
     const previousId = activeQueue[(index - 1 + activeQueue.length) % activeQueue.length] ?? songs[0].id;
     selectTrack(previousId, isPlaying);
-  }, [getAudio, isPlaying, progress, seek, selectTrack]);
+  }, [getPosition, isPlaying, seek, selectTrack]);
 
   const startPlayback = useCallback(async () => {
+    if (youtubeActive) {
+      setPlaybackStatus("loading");
+      setMediaError(null);
+      setVideoError(null);
+      if (youtubeNeedsRetryRef.current) {
+        youtubeNeedsRetryRef.current = false;
+        youtubeReadyRef.current = false;
+        setYoutubeRevision((value) => value + 1);
+        return;
+      }
+      if (!youtubeReadyRef.current) return;
+      youtubeRef.current?.setVolume(preferencesRef.current.volume);
+      youtubeRef.current?.setPlaybackRate(preferencesRef.current.playbackRate);
+      youtubeRef.current?.play();
+      return;
+    }
     const audio = getAudio();
     if (!audio) return;
     try {
@@ -475,22 +535,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setMediaError(message);
       toast(message);
     }
-  }, [getAudio, toast]);
+  }, [getAudio, toast, youtubeActive]);
 
   const togglePlay = useCallback(() => {
+    if (youtubeActive) {
+      if (isPlaying || pendingPlayRef.current) { pendingPlayRef.current = false; youtubeRef.current?.pause(); }
+      else { pendingPlayRef.current = true; void startPlayback(); }
+      return;
+    }
     const audio = getAudio();
     if (!audio) return;
     if (!audio.paused || crossfadeRef.current) { pendingPlayRef.current = false; cancelCrossfade(); audio.pause(); }
     else { pendingPlayRef.current = true; void startPlayback(); }
-  }, [cancelCrossfade, getAudio, startPlayback]);
+  }, [cancelCrossfade, getAudio, isPlaying, startPlayback, youtubeActive]);
 
   useEffect(() => {
     const listener = () => {
-      if (document.hidden && preferences.pauseWhenHidden && getAudio() && !getAudio()?.paused) togglePlay();
+      if (document.hidden && preferences.pauseWhenHidden && (youtubeActive ? isPlaying : getAudio() && !getAudio()?.paused)) togglePlay();
     };
     document.addEventListener("visibilitychange", listener);
     return () => document.removeEventListener("visibilitychange", listener);
-  }, [getAudio, preferences.pauseWhenHidden, togglePlay]);
+  }, [getAudio, isPlaying, preferences.pauseWhenHidden, togglePlay, youtubeActive]);
 
   useEffect(() => {
     if (!preferences.haptics || !("vibrate" in navigator)) return;
@@ -533,14 +598,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const handleEnded = useCallback(() => {
     const audio = getAudio();
-    if (preferencesRef.current.repeat === "one" && audio) {
+    if (preferencesRef.current.repeat === "one" && (audio || youtubeActive)) {
       recordListening(true);
       playSessionRef.current += 1;
       historyIdRef.current = null;
       listenedSecondsRef.current = 0;
       lastListeningWallRef.current = null;
       recordedTrackRef.current = "";
-      audio.currentTime = 0;
+      if (youtubeActive) youtubeRef.current?.seek(0);
+      else if (audio) audio.currentTime = 0;
       pendingPlayRef.current = true;
       void startPlayback();
       return;
@@ -555,14 +621,117 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
     selectTrack(nextId, true, undefined, true);
-  }, [getAudio, getFollowingId, persistPlayback, recordListening, selectTrack, startPlayback]);
+  }, [getAudio, getFollowingId, persistPlayback, recordListening, selectTrack, startPlayback, youtubeActive]);
+
+  const selectVideoChoice = useCallback((choice: VideoChoice) => {
+    if (!youtubeActive || !/^[A-Za-z0-9_-]{11}$/.test(choice.id)) return;
+    const choices = baseSong.videoChoices?.length ? baseSong.videoChoices : fallbackVideoChoice ? [fallbackVideoChoice] : [];
+    if (!choices.some((item) => item.id === choice.id) || currentVideoChoice?.id === choice.id) return;
+    const resume = isPlaying || pendingPlayRef.current;
+    pendingPlayRef.current = resume;
+    youtubePlayingRef.current = false;
+    pendingSeekRef.current = Math.min(progressRef.current, Math.max(0, choice.duration - 0.1));
+    youtubePlayingRef.current = false;
+    youtubeReadyRef.current = false;
+    youtubeNeedsRetryRef.current = false;
+    attemptedVideoIdsRef.current.add(choice.id);
+    setYoutubeChoice(choice);
+    setMediaDuration(choice.duration);
+    setMediaError(null);
+    setVideoError(null);
+    setPlaying(resume);
+    setBuffering(resume);
+    setPlaybackStatus(resume ? "loading" : "paused");
+    toast(`Switched to ${choice.official ? "the official" : "another matched"} video version`);
+  }, [baseSong.videoChoices, currentVideoChoice?.id, fallbackVideoChoice, isPlaying, toast, youtubeActive]);
+
+  const handleYouTubeReady = useCallback(() => {
+    youtubeReadyRef.current = true;
+    youtubeNeedsRetryRef.current = false;
+    setBuffering(false);
+    setVideoBuffering(false);
+    youtubeRef.current?.setVolume(preferencesRef.current.volume);
+    youtubeRef.current?.setPlaybackRate(preferencesRef.current.playbackRate);
+    if (pendingSeekRef.current > 0) youtubeRef.current?.seek(pendingSeekRef.current);
+    if (pendingPlayRef.current) void startPlayback();
+    else setPlaybackStatus("paused");
+  }, [startPlayback]);
+
+  const handleYouTubePlaying = useCallback(() => {
+    pendingPlayRef.current = false;
+    youtubePlayingRef.current = true;
+    setPlaying(true);
+    setBuffering(false);
+    setVideoBuffering(false);
+    setPlaybackStatus("playing");
+    lastListeningWallRef.current = performance.now();
+    if (recordedTrackRef.current !== currentIdRef.current) {
+      recordedTrackRef.current = currentIdRef.current;
+      recordListening(false, true);
+    }
+  }, [recordListening]);
+
+  const handleYouTubeTime = useCallback((time: number) => {
+    const now = performance.now();
+    if (youtubePlayingRef.current && lastListeningWallRef.current !== null) listenedSecondsRef.current = Math.min(43_200, listenedSecondsRef.current + Math.min(2.5, Math.max(0, (now - lastListeningWallRef.current) / 1000)));
+    if (youtubePlayingRef.current) lastListeningWallRef.current = now;
+    setProgress(time);
+    if (time - lastPositionSaveRef.current >= 15 || time < lastPositionSaveRef.current) {
+      lastPositionSaveRef.current = time;
+      persistPlayback(time);
+      recordListening(false, true);
+    }
+    // Crossfade requires two native audio decks and is intentionally disabled for YouTube.
+  }, [persistPlayback, recordListening]);
+
+  const handleYouTubePause = useCallback(() => {
+    youtubePlayingRef.current = false;
+    if (!pendingPlayRef.current) { setPlaying(false); setPlaybackStatus("paused"); }
+    setVideoBuffering(false);
+    recordListening(false);
+    persistPlayback();
+  }, [persistPlayback, recordListening]);
+
+  const handleYouTubeError = useCallback((code: number) => {
+    const resume = youtubePlayingRef.current || pendingPlayRef.current;
+    youtubePlayingRef.current = false;
+    attemptedVideoIdsRef.current.add(currentYoutubeId);
+    youtubeReadyRef.current = false;
+    setBuffering(false);
+    setVideoBuffering(false);
+    recordListening(false);
+    if ([100, 101, 150].includes(code)) {
+      const alternative = (baseSong.videoChoices ?? []).find((choice) => !attemptedVideoIdsRef.current.has(choice.id));
+      if (alternative) {
+        pendingPlayRef.current = resume;
+        selectVideoChoice(alternative);
+        return;
+      }
+    }
+    youtubeNeedsRetryRef.current = true;
+    pendingPlayRef.current = false;
+    setPlaying(false);
+    setPlaybackStatus("error");
+    const message = code === 153 ? "YouTube could not verify this browser’s playback identity. Open the matched release directly or retry."
+      : code === 101 || code === 150 ? "The rights holder disabled embedded playback for every matched version. Open the release on YouTube."
+      : code === 100 ? "This matched release is no longer available. Retry or open the source."
+      : code === -2 ? "YouTube could not be reached. Check the connection or content blocker, then press Play to retry."
+      : "YouTube could not start this release. Press Play to retry, choose another matched version, or open the source.";
+    setMediaError(message);
+    setVideoError(message);
+  }, [baseSong.videoChoices, currentYoutubeId, recordListening, selectVideoChoice]);
 
   useEffect(() => {
     const audio = getAudio();
     if (!audio) return;
+    if (youtubeActive) {
+      audioRef.current?.pause();
+      secondaryAudioRef.current?.pause();
+      return;
+    }
     if (audio.getAttribute("src") !== currentSong.audioUrl) audio.src = currentSong.audioUrl;
     audio.load();
-  }, [currentId, currentSong.audioUrl, getAudio]);
+  }, [currentId, currentSong.audioUrl, getAudio, youtubeActive]);
 
   useEffect(() => {
     if (!ready) return;
@@ -582,7 +751,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("resize", resize);
   }, []);
 
-  const videoEnabled = expanded && (preferences.playerStyle === "video" || playerPage === "video") && Boolean(currentSong.videoUrl);
+  const videoEnabled = expanded && currentSong.mediaKind !== "youtube" && (preferences.playerStyle === "video" || playerPage === "video") && Boolean(currentSong.videoUrl);
   useEffect(() => {
     const video = videoRef.current;
     const audio = getAudio();
@@ -835,7 +1004,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     preferences, updatePreference: updatePreferences,
     backendReady, backendError, playbackRate: preferences.playbackRate, eqEnabled: preferences.eqEnabled,
     eqBands: preferences.eqBands, effects: preferences.effects, crossfade: preferences.crossfade,
-    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, videoRef, setVideoRef,
+    videoQuality: preferences.videoQuality, videoFit: preferences.videoFit, videoBuffering, videoError, currentVideoChoice, selectVideoChoice, setYouTubeMount, videoRef, setVideoRef,
     analyser: getAnalyser,
     playSong, togglePlay, next, previous, seek,
     setVolume: (value) => updatePreferences({ volume: Math.max(0, Math.min(1, value)) }),
@@ -866,13 +1035,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setVideoQuality: (quality) => updatePreferences({ videoQuality: quality }),
     setVideoFit: (fit) => updatePreferences({ videoFit: fit }),
     requestPictureInPicture, refreshLibrary, importMedia, removeImportedSong, createPlaylist, updatePlaylist, deletePlaylist,
-  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, registerTracks, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, setVideoRef, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
+  }), [allSongs, backendError, backendReady, buffering, catalogError, catalogLoading, createPlaylist, currentSong, currentVideoChoice, deletePlaylist, editorOpen, expanded, findSong, getAnalyser, history, homeSections, importMedia, isPlaying, liked, mediaError, menuSongId, next, playSong, playTrack, playerPage, playlists, playbackStatus, preferences, previous, previousVolume, progress, queue, refreshCatalog, registerTracks, refreshLibrary, removeImportedSong, requestPictureInPicture, seek, selectVideoChoice, setVideoRef, studioOpen, toast, toasts, toggleLike, togglePlay, updatePlaylist, updatePreferences, videoBuffering, videoError, volume]);
 
   return <PlayerContext.Provider value={value}>
     <MotionConfig reducedMotion={preferences.motion ? "user" : "always"}>
       {children}
       <audio ref={audioRef} data-deck="0" data-active={activeDeck === 0 ? "true" : "false"} preload="metadata" {...audioEventHandlers} />
       <audio ref={secondaryAudioRef} data-deck="1" data-active={activeDeck === 1 ? "true" : "false"} preload="metadata" {...audioEventHandlers} />
+      {youtubeActive && /^[A-Za-z0-9_-]{11}$/.test(currentYoutubeId) && <div className="youtube-engine-host">
+        <YouTubeEngine key={`${currentYoutubeId}:${youtubeRevision}`} ref={youtubeRef} videoId={currentYoutubeId} title={`${baseSong.artist} — ${baseSong.title}`} mount={youtubeMount}
+          onReady={handleYouTubeReady} onTime={handleYouTubeTime} onDuration={setMediaDuration} onPlay={handleYouTubePlaying} onPause={handleYouTubePause}
+          onEnded={() => { setVideoBuffering(false); handleEnded(); }} onBuffering={() => { setBuffering(true); setVideoBuffering(true); }}
+          onBlocked={() => { youtubePlayingRef.current = false; pendingPlayRef.current = false; setPlaying(false); setPlaybackStatus("paused"); setMediaError("Browser autoplay was blocked. Press Play again."); }}
+          onError={handleYouTubeError} />
+      </div>}
     </MotionConfig>
   </PlayerContext.Provider>;
 }

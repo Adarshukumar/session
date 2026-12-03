@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LyricsResult } from "@/lib/data";
 import { parseLyrics } from "@/lib/client/lyrics";
 import { usePlayer } from "./player-provider";
+import { adjustedLyricPosition, clampLyricOffset, lyricTimingKey, positionForLyricLine, sanitizeLyricOffsets } from "@/lib/client/lyric-timing";
 
 const languages = [
   ["en", "English"], ["hi", "Hindi"], ["es", "Spanish"], ["fr", "French"], ["de", "German"],
@@ -13,7 +14,7 @@ const languages = [
 ] as const;
 
 export function LyricsPanel() {
-  const { currentSong, progress, seek, isPlaying, togglePlay } = usePlayer();
+  const { currentSong, currentVideoChoice, progress, seek, isPlaying, togglePlay } = usePlayer();
   const [result, setResult] = useState<LyricsResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -23,15 +24,40 @@ export function LyricsPanel() {
   const [translating, setTranslating] = useState(false);
   const [translationError, setTranslationError] = useState("");
   const [follow, setFollow] = useState(true);
+  const [offsets, setOffsets] = useState<Record<string, number>>({});
+  const offsetsReady = useRef(false);
+  const timingKey = lyricTimingKey(currentSong.id, currentVideoChoice?.id ?? currentSong.mediaKind);
+  const lyricOffset = offsets[timingKey] ?? 0;
   const containerRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
   const instrumental = currentSong.mediaKind === "demo";
+  const metadataDuration = currentSong.originalDuration ?? currentSong.duration;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try { setOffsets(sanitizeLyricOffsets(JSON.parse(window.localStorage.getItem("adu-lyric-offsets-v1") ?? "{}"))); }
+      catch { setOffsets({}); }
+      offsetsReady.current = true;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!offsetsReady.current) return;
+    try { window.localStorage.setItem("adu-lyric-offsets-v1", JSON.stringify(sanitizeLyricOffsets(offsets))); }
+    catch { /* Timing correction still works for this session when storage is unavailable. */ }
+  }, [offsets]);
+
+  const changeOffset = (value: number) => {
+    const offset = clampLyricOffset(value);
+    setOffsets((current) => ({ ...current, [timingKey]: offset }));
+  };
 
   useEffect(() => {
     if (instrumental) { const timer = window.setTimeout(() => { setLoading(false); setResult(null); setError(""); }, 0); return () => window.clearTimeout(timer); }
     const controller = new AbortController();
     const timer = window.setTimeout(() => { setLoading(true); setError(""); setResult(null); setTranslated(null); setTranslationError("");
-    const parameters = new URLSearchParams({ title: currentSong.title, artist: currentSong.artist, album: currentSong.album, duration: String(currentSong.originalDuration ?? currentSong.duration) });
+    const parameters = new URLSearchParams({ title: currentSong.title, artist: currentSong.artist, album: currentSong.album, duration: String(metadataDuration) });
     fetch(`/api/music/lyrics?${parameters}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
       const payload = await response.json() as LyricsResult & { error?: { message?: string } };
       if (!response.ok) throw new Error(payload.error?.message ?? "Lyrics could not be loaded.");
@@ -41,22 +67,23 @@ export function LyricsPanel() {
       setError(reason instanceof Error ? reason.message : "Lyrics could not be loaded.");
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); }, 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [attempt, currentSong.id, currentSong.title, currentSong.artist, currentSong.album, currentSong.originalDuration, currentSong.duration, instrumental]);
+  }, [attempt, currentSong.id, currentSong.title, currentSong.artist, currentSong.album, metadataDuration, instrumental]);
 
   const lines = useMemo(() => parseLyrics(result?.syncedLyrics, result?.plainLyrics), [result]);
   const timed = lines.some((line) => line.time !== null);
   const activeIndex = useMemo(() => {
     if (!timed) return -1;
-    let active = 0;
-    lines.forEach((line, index) => { if ((line.time ?? 0) <= progress + 0.12) active = index; });
+    let active = -1;
+    const position = adjustedLyricPosition(progress, lyricOffset);
+    lines.forEach((line, index) => { if ((line.time ?? 0) <= position + 0.12) active = index; });
     return active;
-  }, [lines, progress, timed]);
+  }, [lines, progress, timed, lyricOffset]);
 
   useEffect(() => {
     if (!follow || activeIndex < 0 || !activeRef.current || !containerRef.current) return;
     const container = containerRef.current;
     const line = activeRef.current;
-    container.scrollTo({ top: Math.max(0, line.offsetTop - container.clientHeight * 0.42), behavior: "smooth" });
+    container.scrollTo({ top: Math.max(0, line.offsetTop - container.clientHeight * 0.42), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [activeIndex, follow]);
 
   const translate = async () => {
@@ -81,6 +108,10 @@ export function LyricsPanel() {
         <button disabled={!lines.length || translating} onClick={() => void translate()}>{translating ? <LoaderCircle className="spin" size={16} /> : translated ? <Check size={16} /> : <Languages size={16} />}{translated ? "Original" : "Translate"}</button>
       </div>
     </div>
+    {timed && <div className="lyric-timing-control">
+      <span><strong>Lyrics timing</strong><small>+ when words are late · saved for this song and video</small></span>
+      <div><button aria-label="Show lyrics later" onClick={() => changeOffset(lyricOffset - 0.5)}>−</button><output aria-live="off" aria-label="Lyric offset">{lyricOffset > 0 ? "+" : ""}{lyricOffset.toFixed(1)}s</output><button aria-label="Show lyrics earlier" onClick={() => changeOffset(lyricOffset + 0.5)}>+</button><button className="lyric-timing-reset" disabled={!lyricOffset} onClick={() => changeOffset(0)}>Reset</button></div>
+    </div>}
     {translationError && <p className="noct-inline-error" role="alert">{translationError}</p>}
     <div className={`noct-lyrics-scroll ${timed ? "is-timed" : ""}`} ref={containerRef} onPointerDown={() => setFollow(false)}>
       {instrumental ? <div className="noct-player-empty"><Music2 size={38} /><h3>An original instrumental.</h3><p>This bundled Adu soundscape has no vocal lyrics.</p></div> :
@@ -89,7 +120,7 @@ export function LyricsPanel() {
         lines.length ? <div className="noct-lyric-lines">{lines.map((line, index) => {
           const active = index === activeIndex;
           const past = activeIndex >= 0 && index < activeIndex;
-          return <button ref={active ? activeRef : undefined} key={`${line.time}-${index}`} className={`${active ? "is-active" : ""} ${past ? "is-past" : ""}`} onClick={() => { if (line.time !== null) { seek(line.time); setFollow(true); } }} disabled={line.time === null} aria-label={line.time === null ? line.text : `Seek to ${line.text}`}>
+          return <button ref={active ? activeRef : undefined} key={`${line.time}-${index}`} className={`${active ? "is-active" : ""} ${past ? "is-past" : ""}`} onClick={() => { if (line.time !== null) { seek(positionForLyricLine(line.time, lyricOffset)); setFollow(true); } }} disabled={line.time === null} aria-label={line.time === null ? line.text : `Seek to ${line.text}`}>
             <span>{translated?.[index] ?? line.text}</span>{active && <i>{isPlaying ? "NOW SINGING" : "PAUSED"}</i>}
           </button>;
         })}</div> : <div className="noct-player-empty"><Music2 size={34} /><h3>No lyric lines supplied</h3><p>The provider answered without usable lyric text.</p></div>}

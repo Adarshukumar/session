@@ -16,6 +16,16 @@ export type CoverVariant =
   | "rick"
   | "verity";
 
+export type VideoChoice = {
+  id: string;
+  title: string;
+  artist: string;
+  duration: number;
+  artworkUrl?: string;
+  externalUrl: string;
+  official: boolean;
+};
+
 export type Song = {
   id: string;
   title: string;
@@ -40,6 +50,8 @@ export type Song = {
   originalDuration?: number;
   releaseDate?: string;
   trackNumber?: number;
+  /** Other provider-identified uploads matched to this exact recording, never a generic search pool. */
+  videoChoices?: VideoChoice[];
 };
 
 export type CollectionDetail = {
@@ -121,7 +133,7 @@ export const songs: Song[] = offlineSeeds.map((song, index) => ({
 
 export function getVideoUrl(song: Song, quality: 360 | 720 = 720) {
   if (song.mediaKind === "local") return song.videoUrl;
-  if (song.mediaKind === "youtube") return song.videoUrl?.replace(/([?&]quality=)(?:360|720)/, `$1${quality}`);
+  if (song.mediaKind === "youtube") return song.videoUrl;
   return song.videoUrl?.replace(/-(?:360|720)\.webm$/, `-${quality}.webm`);
 }
 

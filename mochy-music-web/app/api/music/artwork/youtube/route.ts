@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   if (!raw) return new Response("Artwork URL required", { status: 400 });
   let source: URL;
   try { source = new URL(raw); } catch { return new Response("Invalid artwork URL", { status: 400 }); }
-  if (source.protocol !== "https:" || !["i.ytimg.com", "lh3.googleusercontent.com"].includes(source.hostname) || source.username || source.password) {
+  if (source.protocol !== "https:" || !["i.ytimg.com", "lh3.googleusercontent.com", "yt3.ggpht.com"].includes(source.hostname) || source.username || source.password) {
     return new Response("Untrusted artwork host", { status: 400 });
   }
   try {

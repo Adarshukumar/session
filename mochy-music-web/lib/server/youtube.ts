@@ -1,5 +1,6 @@
 import { Innertube, YTNodes, type YTMusic } from "youtubei.js";
 import type { CoverVariant, Song } from "@/lib/data";
+import { attachVideoChoices, isUnrelatedCompilation } from "../recording-match.ts";
 
 type MusicItem = YTNodes.MusicResponsiveListItem;
 type SearchType = "song" | "video" | "album";
@@ -218,9 +219,13 @@ function youtubeClient() {
 
 function artwork(url: string | undefined) {
   if (!url) return undefined;
-  // The artwork route only proxies the two fixed image origins below.
-  if (!/^https:\/\/(?:i\.ytimg\.com|lh3\.googleusercontent\.com)\//.test(url)) return undefined;
-  return `/api/music/artwork/youtube?url=${encodeURIComponent(url)}`;
+  let upgraded = url.replace("http://", "https://");
+  if (/^https:\/\/(?:lh3\.googleusercontent\.com|yt3\.ggpht\.com)\//.test(upgraded)) {
+    upgraded = upgraded.includes("=w") ? `${upgraded.split("=w")[0]}=w544-h544-p-l90-rj` : `${upgraded.split("=")[0]}=w544-h544-p-l90-rj`;
+  }
+  // Keep the provider's own album artwork attached to this exact recording.
+  if (!/^https:\/\/(?:i\.ytimg\.com|lh3\.googleusercontent\.com|yt3\.ggpht\.com)\//.test(upgraded)) return undefined;
+  return `/api/music/artwork/youtube?url=${encodeURIComponent(upgraded)}`;
 }
 
 function artistFor(item: MusicItem) {
@@ -242,7 +247,7 @@ export function youtubeSong(item: MusicItem): Song | null {
   const officialVideo = isVideo && videoType === "MUSIC_VIDEO_TYPE_OMV";
   const duration = Math.max(1, Math.round(item.duration?.seconds || 180));
   const art = artwork(item.thumbnails?.at(-1)?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`);
-  return {
+  const song: Song = {
     id: `youtube:${id}`,
     title,
     artist: artistFor(item),
@@ -253,7 +258,7 @@ export function youtubeSong(item: MusicItem): Song | null {
     artworkUrl: art,
     accent: "#ff655f",
     audioUrl: `/api/music/stream/youtube/${id}`,
-    videoUrl: isVideo ? `/api/music/stream/youtube/${id}?kind=video&quality=720` : undefined,
+    videoUrl: isVideo ? `https://www.youtube.com/watch?v=${id}` : undefined,
     mediaKind: "youtube",
     playbackType: "full",
     sourceLabel: isVideo ? officialVideo ? "YouTube Music · official video" : "YouTube Music · video" : "YouTube Music",
@@ -262,6 +267,7 @@ export function youtubeSong(item: MusicItem): Song | null {
     externalUrl: `https://music.youtube.com/watch?v=${id}`,
     genre: isVideo ? "Music video" : "YouTube Music",
   };
+  return attachVideoChoices(song, []);
 }
 
 function itemSongs(response: YTMusic.Search) {
@@ -280,7 +286,12 @@ function itemSongs(response: YTMusic.Search) {
 
 export async function searchYouTube(query: string, type: SearchType = "song") {
   const youtube = await youtubeClient();
-  const response = await youtube.music.search(query, { type });
+  // A second, video-specific result set supplies alternate versions. Candidates
+  // are still matched per song below; the whole pool is never treated as one track.
+  const [response, videoResponse] = await Promise.all([
+    youtube.music.search(query, { type }),
+    type === "song" ? youtube.music.search(`${query} official music video`, { type: "video" }).catch(() => null) : Promise.resolve(null),
+  ]);
   const songs = itemSongs(response);
   if (type === "album") {
     const albums = response.albums?.contents
@@ -292,7 +303,10 @@ export async function searchYouTube(query: string, type: SearchType = "song") {
       })) ?? [];
     return { songs, albums };
   }
-  return { songs, albums: [] };
+  const videoCandidates = type === "video" ? songs : videoResponse ? itemSongs(videoResponse) : [];
+  const clean = songs.filter((song) => !isUnrelatedCompilation(song, query));
+  const usable = clean.length >= Math.min(4, songs.length) ? clean : songs;
+  return { songs: usable.map((song) => attachVideoChoices(song, [...usable, ...videoCandidates])), albums: [] };
 }
 
 export async function youtubeHome() {

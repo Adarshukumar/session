@@ -20,6 +20,7 @@ export function AudioLabPage() {
   const router = useRouter();
   const { toast, currentSong, isPlaying, playbackStatus, eqEnabled, eqBands, setEqEnabled, setEqBands,
     effects, setEffect, crossfade, setCrossfade, playbackRate, setPlaybackRate, analyser } = usePlayer();
+  const embedded = currentSong.mediaKind === "youtube";
   const [preset, setPreset] = useState("Late night");
   const [tab, setTab] = useState<"Graph" | "Bands" | "AutoEQ">("Graph");
   const points = useMemo(() => eqBands.map((value, index) => `${30 + index * 65},${110 - value * 7}`).join(" "), [eqBands]);
@@ -37,12 +38,13 @@ export function AudioLabPage() {
           <button className="lab-hero-card" onClick={() => document.getElementById("effects")?.scrollIntoView({ behavior: "smooth" })}><div><span className="lab-status is-on">● {Object.values(effects).filter(Boolean).length} ACTIVE</span><h2>Audio FX</h2><p>More space. More presence.</p></div><FxIllustration /></button>
         </section>
         <div className="lab-mini-grid">
-          <button onClick={() => toast(currentSong.mediaKind === "demo" ? "Original demo preview · 80 kbps MP3 · locally streamed" : `Imported source · ${currentSong.mimeType ?? "browser-decoded media"}`)}><span><strong>Audio Source</strong><small>{currentSong.mediaKind === "demo" ? "LOCAL · 80 KBPS MP3" : "LOCAL IMPORT"}</small></span><AudioWaveform size={31} /></button>
+          <button onClick={() => toast(currentSong.mediaKind === "demo" ? "Original demo preview · 80 kbps MP3 · locally streamed" : embedded ? "YouTube embedded release · official player" : currentSong.mediaKind === "local" ? `Imported source · ${currentSong.mimeType ?? "browser-decoded media"}` : `${currentSong.sourceLabel ?? "Provider"} · native browser stream`)}><span><strong>Audio Source</strong><small>{currentSong.mediaKind === "demo" ? "LOCAL · 80 KBPS MP3" : embedded ? "YOUTUBE · IFRAME" : currentSong.mediaKind === "local" ? "LOCAL IMPORT" : "PROVIDER STREAM"}</small></span><AudioWaveform size={31} /></button>
           <button onClick={() => document.getElementById("transitions")?.scrollIntoView({ behavior: "smooth" })}><span><strong>Transitions</strong><small>{crossfade ? `CROSSFADE · ${crossfade}s` : "CROSSFADE · OFF"}</small></span><Waves size={31} /></button>
-          <button onClick={() => isPlaying ? toast("Web Audio graph is processing the active media element") : toast("Start playback to activate the Web Audio graph")}><span><strong>Audio Pass</strong><small>{playbackStatus === "playing" ? "WEB AUDIO · ACTIVE" : playbackStatus === "error" ? "SOURCE ERROR" : "READY ON PLAYBACK"}</small></span><CircleGauge size={31} /></button>
+          <button onClick={() => embedded ? toast("YouTube owns this audio; cross-origin embeds cannot enter Adu’s Web Audio graph") : isPlaying ? toast("Web Audio graph is processing the active media element") : toast("Start playback to activate the Web Audio graph")}><span><strong>Audio Pass</strong><small>{playbackStatus === "playing" ? embedded ? "YOUTUBE PLAYER · ACTIVE" : "WEB AUDIO · ACTIVE" : playbackStatus === "error" ? "SOURCE ERROR" : "READY ON PLAYBACK"}</small></span><CircleGauge size={31} /></button>
         </div>
 
-        <LiveAnalyser analyser={analyser} active={isPlaying} />
+        {embedded && <div className="settings-native-note"><AudioLines size={18} /><p>YouTube’s official player owns this recording’s audio and video. Volume and tempo are sent to that player; EQ, effects, waveform analysis, and crossfade apply only to native/local sources.</p></div>}
+        <LiveAnalyser analyser={analyser} active={isPlaying && !embedded} />
 
         <section className="lab-section" id="equalizer"><div className="lab-section-heading"><div><span className="eyebrow">FREQUENCY, MEET FEELING</span><h2>Equalizer</h2></div><Toggle checked={eqEnabled} onChange={setEqEnabled} label="Enable equalizer" /></div>
           <div className="eq-panel">
@@ -67,7 +69,7 @@ export function AudioLabPage() {
           <div className="transition-panel"><div className="transition-copy"><Waves size={26} /><div><strong>Crossfade</strong><p>Overlap the outgoing and incoming local sources.</p></div><span>{crossfade}s</span></div><input type="range" aria-label="Crossfade seconds" min={0} max={12} value={crossfade} onChange={(event) => setCrossfade(Number(event.target.value))} style={{ "--seek-progress": `${crossfade / 12 * 100}%` } as React.CSSProperties} /><div className="transition-labels"><span>Off</span><span>12 seconds</span></div></div>
           <div className="transition-panel tempo-panel"><div className="transition-copy"><Gauge size={26} /><div><strong>Tempo</strong><p>Playback speed with browser pitch preservation.</p></div><span>{playbackRate.toFixed(2)}×</span></div><input type="range" aria-label="Playback speed" min={0.5} max={2} step={0.05} value={playbackRate} onChange={(event) => setPlaybackRate(Number(event.target.value))} style={{ "--seek-progress": `${(playbackRate - .5) / 1.5 * 100}%` } as React.CSSProperties} /><div className="transition-labels"><span>0.5×</span><button onClick={() => setPlaybackRate(1)}>Reset</button><span>2×</span></div></div>
         </section>
-        <div className="lab-footer"><Activity size={17} /><span>EQ, stereo stage, convolution reverb, compression, HRTF, and tempo control the active Web Audio graph. Independent pitch shifting is not claimed.</span></div>
+        <div className="lab-footer"><Activity size={17} /><span>{embedded ? "Cross-origin YouTube audio cannot enter Adu’s Web Audio graph. Native EQ and effects remain saved for native/local playback." : "EQ, stereo stage, convolution reverb, compression, HRTF, and tempo control the active Web Audio graph. Independent pitch shifting is not claimed."}</span></div>
       </div>
     </div>
   </main>;

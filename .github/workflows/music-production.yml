@@ -35,6 +35,8 @@ jobs:
           cache-dependency-path: mochy-music-web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Static, provider, recording, and lyric verification
+        run: npm run typecheck && npm run lint && npm run test:recording && npm run test:provider && npm run test:lyrics
       - name: Wait for this revision's production deployment
         run: node scripts/wait-for-deployment.mjs
         env:
@@ -44,6 +46,12 @@ jobs:
         run: node scripts/test-vercel-smoke.mjs
         env:
           BASE_URL: ${{ inputs.base_url || 'https://mochy-music.vercel.app' }}
+          PLAYWRIGHT_CHROMIUM: "1"
+      - name: Test the real hosted YouTube player and recording clock
+        run: npm run test:youtube:hosted
+        env:
+          BASE_URL: ${{ inputs.base_url || 'https://mochy-music.vercel.app' }}
+          EXPECTED_BUILD_REVISION: ${{ github.sha }}
           PLAYWRIGHT_CHROMIUM: "1"
       - name: Publish readable check-run results
         if: always()
@@ -60,18 +68,26 @@ jobs:
             const reportText = readFileSync("docs/reports/vercel-smoke.json", "utf8");
             const report = JSON.parse(reportText);
             const lines = report.results.map((item) => `${item.status === "passed" ? "PASS" : "FAIL"}: ${item.name}${item.error ? ` — ${item.error}` : ""}`);
+            let youtube = { results: [], passed: 0, failed: 0, cleanupErrors: [] };
+            let youtubeText = "";
+            try {
+              youtubeText = readFileSync("docs/reports/youtube-hosted.json", "utf8");
+              youtube = JSON.parse(youtubeText);
+              for (const item of youtube.results) lines.push(`YOUTUBE ${item.status === "passed" ? "PASS" : "FAIL"}: ${item.name}${item.error ? ` — ${item.error}` : ""}`);
+              for (const error of youtube.cleanupErrors ?? []) lines.push(`YOUTUBE CLEANUP FAIL: ${error}`);
+            } catch { lines.push("YOUTUBE FAIL: no hosted YouTube report was produced"); youtube.failed = 1; }
             for (const error of report.cleanupErrors) lines.push(`CLEANUP FAIL: ${error}`);
             for (const warning of report.cleanupWarnings ?? []) lines.push(`CLEANUP WARNING: ${warning}`);
             const payload = {
               name: "Vercel external smoke details",
               head_sha: process.env.GITHUB_SHA,
               status: "completed",
-              conclusion: report.failed ? "failure" : "success",
+              conclusion: report.failed || youtube.failed || (youtube.cleanupErrors ?? []).length ? "failure" : "success",
               details_url: "https://mochy-music.vercel.app",
               output: {
                 title: "Public Vercel verification",
-                summary: `${report.passed} passed; ${report.failed} failed\n\n${lines.join("\n")}`,
-                text: reportText,
+                summary: `${report.passed + youtube.passed} passed; ${report.failed + youtube.failed} failed\n\n${lines.join("\n")}`,
+                text: `${reportText}\n\nReal hosted YouTube report:\n${youtubeText}`.slice(0, 60000),
               },
             };
             writeFileSync("/tmp/vercel-smoke-check.json", JSON.stringify(payload));
@@ -85,6 +101,8 @@ jobs:
           path: |
             mochy-music-web/docs/reports/vercel-smoke.json
             mochy-music-web/docs/reports/music-*.png
+            mochy-music-web/docs/reports/youtube-hosted.json
+            mochy-music-web/docs/reports/youtube-*.png
           if-no-files-found: warn
       - name: Publish screenshots and report to this branch
         if: always()
@@ -97,7 +115,8 @@ jobs:
           if [ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]; then destination="${destination}-attempt-${GITHUB_RUN_ATTEMPT}"; fi
           mkdir -p "$destination"
           cp docs/reports/vercel-smoke.json "$destination/report.json"
-          for screenshot in docs/reports/music-*.png; do
+          if [ -f docs/reports/youtube-hosted.json ]; then cp docs/reports/youtube-hosted.json "$destination/youtube-report.json"; fi
+          for screenshot in docs/reports/music-*.png docs/reports/youtube-*.png; do
             if [ -f "$screenshot" ]; then cp "$screenshot" "$destination/"; fi
           done
           git config user.name "mochy-verification"

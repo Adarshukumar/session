@@ -12,6 +12,8 @@
     "test:api": "node scripts/test-api.mjs",
     "test:browser": "node scripts/test-nocturne.mjs && node scripts/test-playback-transitions.mjs",
     "test:lyrics": "node --experimental-strip-types scripts/test-lyrics.mjs",
+    "test:recording": "node --experimental-strip-types scripts/test-recording-match.mjs",
+    "test:youtube:hosted": "node --experimental-strip-types scripts/test-youtube-hosted.mjs",
     "test:provider": "node --experimental-strip-types scripts/test-youtube.mjs && node --experimental-strip-types scripts/test-deezer.mjs"
   },
   "dependencies": {

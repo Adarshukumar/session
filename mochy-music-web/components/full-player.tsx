@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, ChevronLeft, Expand, Heart, ListMusic, ListVideo, LoaderCircle, Maximize, MessageCircle, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, RotateCcw, Settings2, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Video, Volume2, VolumeX, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Artwork } from "./artwork";
 import { MochyLogo } from "./mochy-logo";
 import { usePlayer, type PlayerStyle } from "./player-provider";
@@ -191,7 +191,7 @@ function BedsidePlayer({ tiles = false }: { tiles?: boolean }) {
   </div>;
 }
 
-function VideoPlayer() {
+function NativeVideoPlayer() {
   const { currentSong, isPlaying, togglePlay, videoRef, setVideoRef, videoQuality, setVideoQuality, videoFit, setVideoFit,
     videoBuffering, videoError, requestPictureInPicture, seek, progress, setPlayerPage, playerPage, toast } = usePlayer();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -254,6 +254,78 @@ function VideoPlayer() {
     </div>
     <div className="video-controls"><SongMeta /><SeekControl light /><Transport compact /><div className="video-pane-controls"><button onClick={() => setPlayerPage(playerPage === "lyrics" ? "cover" : "lyrics")}><ListMusic size={17} />Lyrics</button><button onClick={() => setPlayerPage(playerPage === "queue" ? "cover" : "queue")}><ListVideo size={17} />Queue</button><span>Double-click either side to seek ±10s</span></div></div>
   </div>;
+}
+
+function YouTubeVideoPlayer() {
+  const { currentSong, currentVideoChoice, selectVideoChoice, isPlaying, togglePlay, videoBuffering, videoError,
+    setYouTubeMount, seek, progress, setPlayerPage, playerPage, toast } = usePlayer();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const choices = useMemo(() => {
+    const all = currentSong.videoChoices ?? [];
+    return currentVideoChoice && !all.some((choice) => choice.id === currentVideoChoice.id) ? [currentVideoChoice, ...all] : all;
+  }, [currentSong.videoChoices, currentVideoChoice]);
+  useEffect(() => {
+    setYouTubeMount(surfaceRef.current);
+    return () => setYouTubeMount(null);
+  }, [setYouTubeMount]);
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => { if (isPlaying) setControlsVisible(false); }, 3500);
+  }, [isPlaying]);
+  useEffect(() => {
+    const start = setTimeout(revealControls, 0);
+    return () => { clearTimeout(start); if (hideTimer.current) clearTimeout(hideTimer.current); if (clickTimer.current) clearTimeout(clickTimer.current); };
+  }, [revealControls]);
+  const fullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (containerRef.current?.requestFullscreen) await containerRef.current.requestFullscreen();
+      else toast("Fullscreen is not available in this browser");
+    } catch { toast("The browser declined the fullscreen request"); }
+  };
+  const seekSide = (clientX: number) => {
+    const bounds = surfaceRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    seek(progress + (clientX - bounds.left < bounds.width / 2 ? -10 : 10));
+  };
+  return <div className={`video-player youtube-video-player ${controlsVisible ? "controls-visible" : "controls-hidden"}`} ref={containerRef} onPointerMove={revealControls} onFocusCapture={revealControls}>
+    <div className="video-canvas youtube-video-canvas">
+      <div ref={surfaceRef} className="youtube-video-mount" aria-label={`${currentSong.title} audio and video player`} />
+      <div className="youtube-video-gesture-layer" onClick={() => {
+        if (clickTimer.current) clearTimeout(clickTimer.current);
+        clickTimer.current = setTimeout(() => { clickTimer.current = null; togglePlay(); }, 220);
+      }} onDoubleClick={(event) => {
+        if (clickTimer.current) { clearTimeout(clickTimer.current); clickTimer.current = null; }
+        seekSide(event.clientX);
+      }} aria-hidden="true" />
+      {!isPlaying && <button className="video-center-play" onClick={togglePlay} aria-label="Play video"><Play size={38} fill="currentColor" /></button>}
+      {videoBuffering && <span className="video-buffering"><LoaderCircle size={20} className="spin" /> Buffering audio + video</span>}
+      <span className="video-demo-label">{currentVideoChoice?.official ? "YOUTUBE · OFFICIAL VIDEO" : "YOUTUBE · MATCHED RECORDING"} · ONE PLAYER / ONE CLOCK</span>
+      {videoError && <span className="video-error" role="alert">{videoError}</span>}
+      <div className="video-utility-controls youtube-video-utilities">
+        <label className="video-version-select"><span>Version</span><select aria-label="Video version" value={currentVideoChoice?.id ?? ""} onChange={(event) => {
+          const choice = choices.find((item) => item.id === event.target.value);
+          if (choice) selectVideoChoice(choice);
+        }}>{choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.official ? "Official" : "Matched"} · {choice.title.slice(0, 58)}</option>)}</select></label>
+        <IconButton label="Toggle fullscreen" onClick={() => void fullscreen()}><Maximize size={19} /></IconButton>
+      </div>
+    </div>
+    <div className="youtube-version-detail">
+      <span><strong>{currentVideoChoice?.title ?? currentSong.title}</strong><small>{currentVideoChoice?.artist ?? currentSong.artist} · {formatTime(currentVideoChoice?.duration ?? currentSong.duration)}</small></span>
+      {currentVideoChoice && <a href={currentVideoChoice.externalUrl} target="_blank" rel="noreferrer">Open this release ↗</a>}
+    </div>
+    <div className="video-controls"><SongMeta /><SeekControl light /><Transport compact /><div className="video-pane-controls"><button onClick={() => setPlayerPage(playerPage === "lyrics" ? "cover" : "lyrics")}><ListMusic size={17} />Lyrics</button><button onClick={() => setPlayerPage(playerPage === "queue" ? "cover" : "queue")}><ListVideo size={17} />Queue</button><span>Click to play/pause · double-click either side to seek ±10s</span></div></div>
+  </div>;
+}
+
+function VideoPlayer() {
+  const { currentSong } = usePlayer();
+  return currentSong.mediaKind === "youtube" ? <YouTubeVideoPlayer /> : <NativeVideoPlayer />;
 }
 
 function ActivePlayerStyle() {

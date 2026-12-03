@@ -31,8 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: mochy-music-web/package-lock.json
+          # Keep large npm caches out of the repository's included Actions storage.
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Static, provider, recording, and lyric verification
@@ -102,6 +101,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vercel-smoke-${{ github.run_id }}
+          retention-days: 3
           path: |
             mochy-music-web/docs/reports/vercel-smoke.json
             mochy-music-web/docs/reports/music-*.png

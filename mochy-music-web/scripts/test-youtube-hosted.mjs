@@ -163,7 +163,7 @@ try {
     await page.locator(".youtube-video-mount iframe").waitFor({ timeout: 20_000 });
     assert.equal(await page.evaluate(() => window.__aduHostedIframe === document.querySelector(".youtube-video-mount iframe")), true, "Opening Video replaced the iframe element");
     assert.equal(await page.getByRole("combobox", { name: "Video version", exact: true }).inputValue(), playedVideoId);
-    const sliderDuration = Number(await page.getByRole("slider", { name: "Song position", exact: true }).getAttribute("max"));
+    const sliderDuration = Number(await page.locator(".youtube-video-player").getByRole("slider", { name: "Song position", exact: true }).getAttribute("max"));
     assert.ok(Math.abs(sliderDuration - initial.duration) <= 1.2, `Adu duration ${sliderDuration} != YouTube ${initial.duration}`);
 
     await page.locator(".youtube-video-player").hover({ position: { x: 30, y: 180 } });
@@ -173,7 +173,7 @@ try {
     await sleep(650);
     assert.ok(Math.abs((await videoState()).time - pausedAt) < 0.15, "Pause did not freeze the real media clock");
     const seekTarget = Math.min(20, Math.max(1, initial.duration / 4));
-    await setRange(page.getByRole("slider", { name: "Song position", exact: true }), seekTarget);
+    await setRange(page.locator(".youtube-video-player").getByRole("slider", { name: "Song position", exact: true }), seekTarget);
     await youtubeFrame.waitForFunction((time) => Math.abs((document.querySelector("video")?.currentTime ?? -100) - time) < 0.8, seekTarget, { polling: 100, timeout: 20_000 });
     await page.locator(".youtube-video-player").hover({ position: { x: 30, y: 180 } });
     await page.locator(".video-controls").getByRole("button", { name: "Play", exact: true }).click();
